@@ -1,0 +1,1 @@
+Extract ALL files, open THIRD-EYE-R16-Relay, double-click BUILD_RELAY_APP.cmd. Android Studio SDK Platform 35 and compatible Java required. First build may require internet. The launcher opens Explorer selecting the APK on success. This ZIP contains source, not a compiled APK.

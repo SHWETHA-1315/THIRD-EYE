@@ -1,0 +1,12 @@
+THIRD EYE R8 - optional TensorRT FP16
+1. Close the old monitoring process. Extract the entire R8 folder.
+2. Run SETUP_WINDOWS.cmd if needed; run SETUP_GPU_OPTIONAL.cmd if CUDA is unavailable.
+3. Run SETUP_TENSORRT.cmd (internet required for packages; local GPU engine build).
+4. Run RUN_R8_TENSORRT.cmd. Normal RUN_WEBSITE.cmd remains the original mode.
+5. Check runtime.earbud_backend and runtime.behaviour_backend in dashboard status data.
+Engines use batch 1, fixed 640x640 input, FP16, original class thresholds, no embedded NMS.
+Missing/incompatible engines or Python inference exceptions fall back to the original model.
+Only the two YOLO detectors are accelerated. MediaPipe face/hand/pose remain CPU-based.
+Synthetic benchmark reports worker prediction p50/p95, not real camera FPS or accuracy.
+Rebuild after driver/runtime/model changes if needed. Python wheel availability depends on environment.
+Do not rely on the prototype for actual driving safety without real-world validation.

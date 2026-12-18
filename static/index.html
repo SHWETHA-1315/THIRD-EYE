@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#062919">
+  <title>THIRD EYE | Driver Monitoring</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/console.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to monitoring</a>
+
+  <header class="app-header">
+    <div class="brandmark">
+      <h1>THIRD EYE</h1>
+      <span class="brand-title">THIRD EYE</span>
+      <span class="brand-sub">DRIVER MONITORING / EDGE AI</span>
+    </div>
+    <div class="header-statuses">
+      <span class="header-mode"><img src="/static/assets/live-monitoring-status.png" alt="" width="7" height="7"> OFFLINE LIVE MONITORING</span>
+      <span class="header-ready"><i></i> SYSTEM READY</span>
+      <span class="localbadge"><i></i> LOCAL PROCESSING</span>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="overview">
+      <div class="hero-copy">
+        <span class="eyebrow">THIRD EYE / DRIVER SAFETY CONSOLE</span>
+        <h2>Every second matters.</h2>
+        <p>One moment of attention can make all the difference.</p>
+      </div>
+      <div class="hero-tools">
+        <div class="clock-panel">
+          <div class="clock-tile"><span class="clock-label">DATE · IST</span><strong id="istDate">—</strong></div>
+          <div class="clock-tile"><span class="clock-label">TIME · IST</span><strong id="istTime">—</strong></div>
+          <small id="nightMode">India time</small>
+        </div>
+        <div class="camera-picker" aria-label="Available camera selection">
+          <label for="camera">AVAILABLE CAMERAS</label>
+          <div class="camera-picker-controls">
+            <select id="camera" aria-label="Available cameras">
+              <option value="0">Camera 0</option><option value="1">Camera 1</option><option value="2">Camera 2</option>
+              <option value="3">Camera 3</option><option value="4">Camera 4</option><option value="5">Camera 5</option>
+              <option value="6">Camera 6</option><option value="7">Camera 7</option><option value="8">Camera 8</option>
+            </select>
+            <button id="scan" class="scan-button" type="button" aria-label="Refresh available cameras">↻</button>
+          </div>
+          <small id="connection" role="status">Select camera or scan</small>
+        </div>
+        <span class="ready-pill"><i></i> <span id="readyStatus">READY TO MONITOR</span></span>
+      </div>
+    </section>
+
+    <div class="top-grid">
+      <section class="camera-card" aria-labelledby="previewHeading">
+        <div class="card-head camera-card-head">
+          <h2 id="previewHeading">LIVE CAMERA</h2>
+          <div class="perf-badges">
+            <span><small title="Measured face-analysis frames per second">FACE ANALYSIS · ACTUAL FPS</small><b id="quickFps">—</b></span>
+            <span><small>FACE LATENCY</small><b id="quickLatency">—</b></span>
+          </div>
+          <span class="camera-preview-state"><i></i> CAMERA PREVIEW</span>
+        </div>
+        <div class="video" id="videoPanel">
+          <p id="placeholder">CAMERA FEED<br><span>Start monitoring to see your live view</span></p>
+          <img alt="Live camera view" hidden id="feed">
+          <div hidden id="actionPopup">
+            <strong id="popupTitle"></strong>
+            <span id="popupMessage"></span>
+            <div id="popupExtras"></div>
+          </div>
+        </div>
+        <div class="camera-status-line">
+          <div class="condition-strip"><div><span>DRIVER CONDITION</span><strong class="condition-pill" id="stage">Monitoring off</strong></div><div><span>WARNING STATUS</span><strong class="condition-pill" id="cameraWarning">Not monitoring</strong></div></div><i hidden class="dot" id="dot"></i><small id="message" class="status-detail">Start monitoring for a reading.</small>
+          <span id="faceMessage" class="face-message">Face not visible. Camera is off.</span>
+        </div>
+        <div id="cal" class="calibration-message" aria-live="polite"></div>
+        <details class="camera-advanced">
+          <summary>Advanced camera setup</summary>
+          <div class="camera-advanced-actions">
+            <button id="wheelSet" type="button">Set wheel area</button>
+            <button id="wheelClear" type="button">Clear wheel area</button>
+          </div>
+          <p id="wheelNote" class="notice">Wheel area: not configured. Set two opposite corners on the camera preview while stationary.</p>
+        </details>
+      </section>
+
+      <aside class="live-readings-card" aria-labelledby="liveReadingsHeading">
+        <div class="card-head"><h2 id="liveReadingsHeading">LIVE READINGS</h2><span class="live-dot"><i></i> LIVE</span></div>
+        <div class="live-driver-state">
+          <div class="condition-line"><span>Driver condition</span><strong class="condition-pill" id="driverState">Monitoring off</strong></div>
+          <div class="condition-line"><span>Warning status</span><strong class="condition-pill" id="driverWarning">Not monitoring</strong></div>
+          <small id="readingStatus" role="status">Camera off</small>
+        </div>
+        <div class="fatigue-score-row">
+          <div class="fatigue-score-label"><span>Fatigue Score</span><strong id="quickFatigue">—</strong></div>
+          <div class="fatigue-track"><span id="liveFatigueBar"></span></div>
+          <small>Estimated score / 100 · visible cues only</small>
+        </div>
+        <div class="live-reading-list">
+          <div class="live-reading-row"><span>Yawning</span><strong id="liveYawning">Unknown</strong></div>
+          <div class="live-reading-row"><span>Earbud</span><strong id="earbudStatus" role="status">Start monitoring to check</strong></div>
+          <div class="live-reading-row"><span>Eyes</span><strong id="liveEyes">Unknown</strong></div>
+          <div class="live-reading-row"><span>Smartphone</span><strong id="livePhone">Unknown</strong></div>
+          <div class="live-reading-row"><span>Blinks this minute</span><strong id="liveBlinkRate">—</strong></div>
+          <div class="live-reading-row"><span>Yawning rate</span><strong id="liveYawnRate">— / min</strong></div>
+        </div>
+        <div class="attention-summary"><span>Attention risk</span><output id="attentionValue">—</output><meter hidden high="60" low="30" max="100" min="0" optimum="0" value="0" id="attentionMeter"></meter><small>Risk estimate, not a fitness assessment.</small></div>
+      </aside>
+    </div>
+
+    <div class="control-row" aria-label="Monitoring controls">
+      <button class="btn btn-primary" id="start" type="button">●&nbsp; Start monitoring</button>
+      <div class="timer-card"><small>MONITORING TIME</small><strong id="sessionClock">00:00:00</strong></div>
+      <button class="btn btn-orange" id="stop" type="button" disabled>Stop</button>
+      <button class="btn btn-orange" id="calibrate" type="button" disabled>Calibrate Face</button>
+      <button class="btn btn-dark" id="downloadHistoryTop" type="button"><span class="download-icon"><img src="/static/assets/ae7514ec82b1f575.svg" alt=""><img src="/static/assets/12d76cf7a337af92.svg" alt=""></span> Download history</button>
+    </div>
+    <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+    <div class="visually-hidden" id="alertAnnouncement" role="status" aria-live="assertive"></div>
+
+    <div class="secondary-grid">
+      <div class="secondary-left">
+        <section class="panel driver-identification" id="face-panel">
+          <div class="panel-heading">
+            <div><span class="eyebrow">DRIVER IDENTIFICATION</span><h2>Recognise the driver</h2></div>
+            <button class="btn btn-outline" id="viewDrivers" type="button">View Drivers</button>
+          </div>
+          <div class="driver-register-row">
+            <div class="driver-current"><strong id="faceIdentity">Disabled</strong><small>Driver: Unknown</small></div>
+            <label class="name-input-label" for="driverName"><span class="visually-hidden">Enter driver name</span><input id="driverName" maxlength="40" placeholder="Enter driver name"></label>
+            <button class="btn btn-primary register-button" id="registerFace" type="button">Register a new face</button>
+          </div>
+          <label class="inline-switch"><input type="checkbox" id="faceEnabled"><span class="switch-track" aria-hidden="true"></span><span>Enable local face identification</span></label>
+          <p class="notice">Register only with consent. Face templates, attendance and snapshots stay on this laptop. Matches are estimates and need human review; local biometric data is not encrypted.</p>
+        </section>
+
+        <section class="panel alert-activity-card" aria-label="Live monitoring signal">
+          <div class="alert-activity-title"><span>LIVE MONITORING PULSE</span><small id="monitorPulseState">WAITING · NOT A HEART-RATE SENSOR</small></div>
+          <canvas id="monitoringPulse" width="780" height="70" role="img" aria-label="Animated monitoring status waveform; not a physiological ECG"></canvas>
+        </section>
+
+        <section class="panel history-card" id="sessions" aria-labelledby="historyHeading">
+          <div class="panel-heading history-heading">
+            <div><h2 id="historyHeading">Driver history</h2><p>Recent events · Current session</p></div>
+            <div class="history-actions"><span id="reportCount">0 activity changes</span><button class="btn btn-dark" id="report" type="button"><span class="download-icon"><img src="/static/assets/ae7514ec82b1f575.svg" alt=""><img src="/static/assets/12d76cf7a337af92.svg" alt=""></span> Download history</button></div>
+          </div>
+          <div class="history-table-wrap">
+            <table class="history-table">
+              <thead><tr><th>EVENT</th><th>TIME</th><th>RISK VALUE</th></tr></thead>
+              <tbody id="historyRows"><tr><td colspan="3" class="empty-row">No activity recorded yet.</td></tr></tbody>
+            </table>
+          </div>
+          <div id="sessionTotals" class="session-totals"></div>
+        </section>
+
+        <section class="panel connection-card" aria-labelledby="connectionHeading">
+          <h2 id="connectionHeading">Connection Status</h2>
+          <div class="connection-row"><span>Mobile App</span><strong><i id="mobileStatusDot" class="status-dot offline"></i><span id="statusMobile">Disconnected</span></strong></div>
+          <div class="connection-row"><span>Webcam</span><strong><i id="webcamStatusDot" class="status-dot offline"></i><span id="statusWebcam">Disconnected</span></strong></div>
+          <div class="connection-row"><span>Monitoring Engine</span><strong><i id="engineStatusDot" class="status-dot offline"></i><span id="statusEngine">Ready</span></strong></div>
+          <div class="connection-row"><span>Camera reliability</span><strong id="quickQuality">—</strong></div>
+        </section>
+
+        <section class="panel relay-card" id="phone-panel" aria-labelledby="relayHeading">
+          <div class="panel-heading"><div><h2 id="relayHeading">Relay App Connection</h2><p>Connect the companion app over Bluetooth serial.</p></div><button class="btn btn-dark" id="openRelayDialog" type="button">Connect App</button></div>
+          <div class="relay-summary"><span>Serial / COM port connection</span><strong id="relayStatusSummary">Not connected</strong></div>
+          <label class="inline-switch relay-summary-switch"><input type="checkbox" id="relayArmSummary"><span class="switch-track" aria-hidden="true"></span><span>Emergency call + GPS SMS (chest 10s only)</span></label>
+          <p class="notice">Only emergency relay: chest gesture held 10 seconds. The phone requests a call and sends an SMS with the reason and available Google Maps location to the primary trusted contact. Other detections remain local alarms.</p>
+        </section>
+      </div>
+
+      <aside class="secondary-right">
+    <section class="live-metrics-section" aria-labelledby="metricsHeading">
+      <div class="section-title-row"><div><span class="eyebrow">TIER A / EDGE TELEMETRY</span><h2 id="metricsHeading">LIVE METRICS</h2></div><span class="metrics-state" id="tier-state">Waiting</span></div>
+      <div class="live-metrics-card">
+        <div class="metric-cell"><span>EAR</span><strong id="tier-ear">—</strong></div>
+        <div class="metric-cell"><span>MAR</span><strong id="tier-mar">—</strong></div>
+        <div class="metric-cell"><span>FATIGUE</span><strong id="metric-fatigue">—</strong><span id="tier-score" class="visually-hidden">—</span></div>
+        <div class="metric-cell"><span>PERCLOS (60 s)</span><strong id="tier-perclos">—</strong></div>
+        <div class="metric-cell"><span>HEAD YAW</span><strong id="metric-head-yaw">—</strong></div>
+        <div class="metric-cell"><span>HEAD PITCH</span><strong id="metric-head-pitch">—</strong></div>
+        <div class="metric-cell"><span>HEAD ROLL</span><strong id="metric-head-roll">—</strong></div>
+        <div class="metric-cell"><span>CALIBRATION</span><strong id="tier-cal">—</strong></div>
+      </div>
+      <div class="metric-footnotes"><span>PERCLOS rule: &gt; 20% may trigger an alert</span><span>Head angles are measured in degrees</span><span id="tier-coverage">Observation coverage: —</span><span id="tier-pose" class="visually-hidden">—</span></div>
+    </section>
+        <fieldset class="alert-categories" id="alarms">
+          <legend class="visually-hidden">Alert categories</legend>
+          <div class="alert-card-heading"><h2>ALARM SETTINGS</h2><span class="eyebrow">SOUND &amp; VISUAL RULES</span></div>
+          <label class="switch-row sound-row"><span class="switch-label">Sound alert</span><span class="switch-control"><input type="checkbox" id="soundToggle" aria-label="Enable alert sound"><span class="switch-track" aria-hidden="true"></span></span></label>
+          <button id="sound" class="legacy-control" type="button" aria-pressed="false">Turn on alert sound</button>
+          <div class="alert-groups">
+<section class="alert-group"><h3>DRIVER ATTENTION</h3>
+<label class="switch-row"><span class="switch-label">Driver fatigue</span><span class="switch-control"><input checked data-buzzer="FATIGUE" id="buzzer-FATIGUE" type="checkbox" aria-label="Alert sound for Driver fatigue"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Microsleep</span><span class="switch-control"><input checked data-buzzer="FACE_EMERGENCY_DEMO" id="buzzer-FACE_EMERGENCY_DEMO" type="checkbox" aria-label="Alert sound for Microsleep"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Long time eye closing</span><span class="switch-control"><input checked data-buzzer="EYES_CLOSED" id="buzzer-EYES_CLOSED" type="checkbox" aria-label="Alert sound for Long time eye closing"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Abnormal blink rate</span><span class="switch-control"><input checked data-buzzer="FREQUENT_BLINKS" id="buzzer-FREQUENT_BLINKS" type="checkbox" aria-label="Alert sound for Abnormal blink rate"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Yawning</span><span class="switch-control"><input checked data-buzzer="YAWN" id="buzzer-YAWN" type="checkbox" aria-label="Alert sound for Yawning"><span class="switch-track" aria-hidden="true"></span></span></label>
+</section>
+<section class="alert-group"><h3>DISTRACTIONS</h3>
+<label class="switch-row"><span class="switch-label">Smartphone usage</span><span class="switch-control"><input checked data-buzzer="PHONE_USE" id="buzzer-PHONE_USE" type="checkbox" aria-label="Alert sound for Smartphone usage"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Dual earbud usage</span><span class="switch-control"><input checked data-buzzer="BOTH_EARBUDS" id="buzzer-BOTH_EARBUDS" type="checkbox" aria-label="Alert sound for Dual earbud usage"><span class="switch-track" aria-hidden="true"></span></span></label>
+</section>
+<section class="alert-group"><h3>HAND POSITION</h3>
+<label class="switch-row"><span class="switch-label">One hand warning</span><span class="switch-control"><input checked data-buzzer="ONE_HAND_AWAY" id="buzzer-ONE_HAND_AWAY" type="checkbox" aria-label="Alert sound for One hand warning"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">One hand raised</span><span class="switch-control"><input checked data-buzzer="ONE_HAND_RAISED" id="buzzer-ONE_HAND_RAISED" type="checkbox" aria-label="Alert sound for One hand raised"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Both hands off steering</span><span class="switch-control"><input checked data-buzzer="BOTH_HANDS_AWAY" id="buzzer-BOTH_HANDS_AWAY" type="checkbox" aria-label="Alert sound for Both hands off steering"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Hand near chest</span><span class="switch-control"><input checked data-buzzer="CHEST" id="buzzer-CHEST" type="checkbox" aria-label="Alert sound for Hand near chest"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Prolonged hand near head</span><span class="switch-control"><input checked data-buzzer="EYE_RUB" id="buzzer-EYE_RUB" type="checkbox" aria-label="Alert sound for Prolonged hand near head"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Hands near face</span><span class="switch-control"><input checked data-buzzer="BOTH_HANDS_FACE" id="buzzer-BOTH_HANDS_FACE" type="checkbox" aria-label="Alert sound for Hands near face"><span class="switch-track" aria-hidden="true"></span></span></label>
+</section>
+<section class="alert-group"><h3>ATTENTION</h3>
+<label class="switch-row"><span class="switch-label">Head turned away</span><span class="switch-control"><input checked data-buzzer="HEAD_AWAY" id="buzzer-HEAD_AWAY" type="checkbox" aria-label="Alert sound for Head turned away"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Repeated head turns</span><span class="switch-control"><input checked data-buzzer="REPEATED_TURNS" id="buzzer-REPEATED_TURNS" type="checkbox" aria-label="Alert sound for Repeated head turns"><span class="switch-track" aria-hidden="true"></span></span></label>
+</section>
+<section class="alert-group"><h3>OTHER ACTIONS</h3>
+<label class="switch-row"><span class="switch-label">Possible phone call</span><span class="switch-control"><input checked data-buzzer="PHONE_CALL" id="buzzer-PHONE_CALL" type="checkbox" aria-label="Alert sound for Possible phone call"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Possible eating</span><span class="switch-control"><input checked data-buzzer="EATING" id="buzzer-EATING" type="checkbox" aria-label="Alert sound for Possible eating"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Possible drinking</span><span class="switch-control"><input checked data-buzzer="DRINKING" id="buzzer-DRINKING" type="checkbox" aria-label="Alert sound for Possible drinking"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Smoking / visible smoke</span><span class="switch-control"><input checked data-buzzer="SMOKING" id="buzzer-SMOKING" type="checkbox" aria-label="Alert sound for Smoking / visible smoke"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row" title="Detection remains visible; sound is off by default and can be enabled manually."><span class="switch-label">Seat belt detection (sound off by default)</span><span class="switch-control"><input data-default-off="true" data-buzzer="SEATBELT" id="buzzer-SEATBELT" type="checkbox" aria-label="Alert sound for Seat belt detection"><span class="switch-track" aria-hidden="true"></span></span></label>
+</section>
+          </div>
+          <details class="alert-advanced">
+            <summary>More alert sounds and thresholds</summary>
+            <div class="extra-alerts"><h3>ADDITIONAL ALERT RULES</h3><section class="alert-group">
+<label class="switch-row"><span class="switch-label">Slow blinks</span><span class="switch-control"><input checked data-buzzer="SLOW_BLINK" id="buzzer-SLOW_BLINK" type="checkbox" aria-label="Alert sound for Slow blinks"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Head nod</span><span class="switch-control"><input checked data-buzzer="HEAD_NOD" id="buzzer-HEAD_NOD" type="checkbox" aria-label="Alert sound for Head nod"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Fatigue trend</span><span class="switch-control"><input checked data-buzzer="FATIGUE_TREND" id="buzzer-FATIGUE_TREND" type="checkbox" aria-label="Alert sound for Fatigue trend"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Recovery pending</span><span class="switch-control"><input checked data-buzzer="RECOVERY_PENDING" id="buzzer-RECOVERY_PENDING" type="checkbox" aria-label="Alert sound for Recovery pending"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Repeated hand-to-mouth movement</span><span class="switch-control"><input checked data-buzzer="REPEATED_MOUTH" id="buzzer-REPEATED_MOUTH" type="checkbox" aria-label="Alert sound for Repeated hand-to-mouth movement"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Both hands raised</span><span class="switch-control"><input checked data-buzzer="HANDS_RAISED" id="buzzer-HANDS_RAISED" type="checkbox" aria-label="Alert sound for Both hands raised"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Gaze tracking away</span><span class="switch-control"><input checked data-buzzer="GAZE_AWAY" id="buzzer-GAZE_AWAY" type="checkbox" aria-label="Alert sound for Gaze tracking away"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Body posture change</span><span class="switch-control"><input checked data-buzzer="POSTURE" id="buzzer-POSTURE" type="checkbox" aria-label="Alert sound for Body posture change"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Sudden slumping</span><span class="switch-control"><input checked data-buzzer="SLUMP" id="buzzer-SLUMP" type="checkbox" aria-label="Alert sound for Sudden slumping"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Conversation distraction</span><span class="switch-control"><input checked data-buzzer="CONVERSATION" id="buzzer-CONVERSATION" type="checkbox" aria-label="Alert sound for Conversation distraction"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Camera reliability</span><span class="switch-control"><input checked data-buzzer="CAMERA_QUALITY" id="buzzer-CAMERA_QUALITY" type="checkbox" aria-label="Alert sound for Camera reliability"><span class="switch-track" aria-hidden="true"></span></span></label>
+</section></div>
+            <div class="audio-controls">
+              <button id="testStrong" type="button">Test strong sound</button>
+              <button id="enableAll" type="button">Enable all buzzers</button>
+              <button id="muteAll" type="button">Mute all buzzers</button>
+              <label for="tone">Sound <select id="tone"><option value="beep">High-frequency alert</option></select></label>
+              <label for="volume">Volume <input id="volume" max="100" min="0" type="range" value="85"><span id="volumeText">85%</span></label>
+            </div>
+            <div class="thresholds">
+              <div class="setting"><label for="ear_threshold">Eye sensitivity (lower = less sensitive)</label><input id="ear_threshold" max="0.4" min="0.08" step="0.01" type="number" value="0.21"></div>
+              <div class="setting"><label for="mar_threshold">Mouth opening sensitivity</label><input id="mar_threshold" max="1.5" min="0.2" step="0.05" type="number" value="0.55"></div>
+              <div class="setting"><label for="eye_seconds">Long time eye closing alert threshold (sec)</label><input id="eye_seconds" max="5" min="2" step="0.1" type="number" value="2"></div>
+              <div class="setting"><label for="head_degrees">Head turn limit (degrees)</label><input id="head_degrees" max="60" min="10" step="1" type="number" value="25"></div>
+              <div class="setting"><label for="head_seconds">Alert when looking away for (sec)</label><input id="head_seconds" max="8" min="1" step="0.1" type="number" value="3"></div>
+              <div class="setting"><label for="gamma">Brighten the picture in low light</label><input checked id="gamma" type="checkbox"></div>
+              <div class="setting"><label for="blink_limit">Blink warning count per 60 seconds</label><input id="blink_limit" max="60" min="1" step="1" type="number" value="10"></div>
+              <button class="btn btn-primary" id="save" type="button">Save alert settings</button>
+              <p class="notice">Face setup takes 10 seconds. Look straight ahead with eyes open and mouth relaxed. Talking can sometimes look like yawning. TAKE A REST alerts appear for 3 seconds after a completed yawn or an eye closure longer than 2 seconds.</p>
+            </div>
+          </details>
+        </fieldset>
+      </aside>
+    </div>
+
+
+
+    <section class="section monitoring-section" id="features">
+      <div class="sectiontitle">
+        <div><span class="eyebrow">MONITORING / 30 FEATURES</span><h2>All driver detections</h2><p>All available detectors run automatically. Missing or unreliable inputs remain unknown.</p></div>
+        <span class="pill" id="modelBadge">SafeDrive: checking</span>
+      </div>
+      <div class="feature-grid" id="featureGrid"></div>
+      <div class="modelstrip">
+        <div><b>SafeDrive model status</b><p id="modelDetail">Checking local model status…</p><small>Cigarette and seat belt detection require verified weights. Visible smoke uses an experimental visual haze cue.</small></div>
+        <div><button id="modelRefresh" type="button">Refresh model status</button><a class="buttonlink" href="/api/version" rel="noopener" target="_blank">Build information</a></div>
+      </div>
+    </section>
+
+    <section class="utility-details">
+      <details class="session-details" id="reportDetails">
+        <summary>Session activity timeline</summary>
+        <div class="timeline" id="activityLog">No activity recorded yet.</div>
+        <button id="reportJson" type="button">Export JSON + Black Box</button>
+      </details>
+      <details id="diagnostics" class="diagnostics-details">
+        <summary>Diagnostics and performance</summary>
+        <div class="diagnostics-grid">
+          <div><label>Eye closure in observed time</label><b id="perclos">--</b><small id="window">Waiting for observations</small></div>
+          <div><label>Measured camera FPS</label><b id="fps">--</b></div>
+          <div><label>Face analysis time</label><b id="latency">--</b></div>
+          <div><label>Camera lighting</label><b id="lighting">Camera off</b></div>
+        </div>
+        <p>Performance (milliseconds): camera <b id="perf-capture">—</b> · face <b id="perf-face">—</b> · frame processing <b id="perf-loop">—</b> · phone detector <b id="perf-objects">—</b></p><p class="notice">Detailed timing samples are saved in the performance folder every 5 seconds.</p><canvas aria-label="Recent attention indicator trend" id="chart"></canvas>
+        <small>Recent samples. Gaps mean no reliable reading.</small>
+        <section class="panel system-events"><h2>Recent system events</h2><div class="events" id="events">No events yet</div></section>
+      </details>
+    </section>
+
+    <footer class="app-footer">Prototype for stationary testing only. No vehicle control. Phone actions depend on the paired relay and permissions. Camera-based cues are estimates, not medical diagnoses or proof of fitness. Test in a safe, stationary setting.</footer>
+  </main>
+
+  <dialog id="driversDialog" class="app-dialog">
+    <div class="dialog-head"><div><span class="eyebrow">LOCAL FACE REGISTRY</span><h2>Registered drivers</h2></div><button id="closeDrivers" class="dialog-close" type="button" aria-label="Close">×</button></div>
+    <p class="notice">Only locally stored driver names are shown. Face templates and attendance files remain on this laptop.</p>
+    <ul id="driversList" class="drivers-list"><li>Loading registered drivers…</li></ul>
+    <p id="driversEmpty" class="empty-row" hidden>No drivers registered yet.</p>
+  </dialog>
+
+  <dialog id="relayDialog" class="app-dialog">
+    <div class="dialog-head"><div><span class="eyebrow">BLUETOOTH / SERIAL RELAY</span><h2>Relay App Connection</h2></div><button id="closeRelayDialog" class="dialog-close" type="button" aria-label="Close">×</button></div>
+    <p>Enter the outgoing Bluetooth COM port shown in Windows Device Manager, then connect the THIRD EYE Relay app.</p>
+    <label class="dialog-field" for="relayPort">Outgoing COM port<input id="relayPort" placeholder="COM7" maxlength="12" autocomplete="off"></label>
+    <div class="dialog-actions"><button class="btn btn-dark" id="relayConnect" type="button">Connect</button><button class="btn btn-outline" id="relayDisconnect" type="button">Disconnect</button></div>
+    <p id="relayStatus" class="relay-status" role="status">Disconnected</p>
+    <label class="inline-switch"><input type="checkbox" id="relayArm"><span class="switch-track" aria-hidden="true"></span><span>Enable emergency call + GPS SMS (chest 10s only)</span></label>
+    <p class="notice danger-note">Enable auto-call in the updated R15 or R16 phone app and allow SMS, phone and location permissions. Calls and SMS are real. Test while stationary with a consenting saved contact. No images are sent.</p>
+  </dialog>
+
+  <div class="legacy-sensors" aria-hidden="true">
+    <div class="risk" id="readingRisk" hidden><div class="level neutral" id="level">Camera off</div><div class="track"><div id="riskbar"></div></div><small>Indicator <span id="score">--</span> / 100.</small></div>
+    <div class="reading" id="rowEyes" hidden><label>Eyes</label><div class="reading-row"><strong id="eyeState">No reading</strong><span id="ear">EAR --</span></div><small id="closed">Waiting for a clear view</small></div>
+    <div class="reading" id="rowMouth" hidden><label>Mouth</label><div class="reading-row"><strong id="mouthState">No reading</strong><span id="mar">MAR --</span></div><small id="yawns">Waiting for a clear view</small></div>
+    <div class="reading" id="rowHead" hidden><label>Head direction</label><div class="reading-row"><strong id="headState">No reading</strong></div></div>
+    <div class="reading" id="rowActions" hidden><h3>Current actions</h3><ul id="observedActions"><li>Start monitoring to see detected actions.</li></ul></div>
+    <div class="reading gesture" id="rowGesture" hidden><label>Gesture</label><strong id="gestureLabel">Not tracking</strong><small id="gestureDetail">Show your shoulders and hands.</small><small id="gestureTime"></small></div>
+    <div class="reading" id="rowAlerts" hidden><label>Live action alerts</label><div id="actionList">No live readings</div><small id="handsState">Hand tracking waiting</small><small id="actionCounts"></small><small id="objectState">Phone and bottle detection waiting</small></div>
+  </div>
+
+  <script>
+
+function indicatorStates(d,stale){
+ const clear=d.running&&!stale&&!d.calibrating&&['NORMAL','ADVISORY','WARNING','CRITICAL','EMERGENCY_DEMO'].includes(d.stage);
+ if(!clear)return {eyes:'No reading',mouth:'No reading',head:'No reading',level:d.calibrating?'Setting up':!d.running?'Camera off':'Unavailable',tone:'neutral'};
+ const s=d.settings||{}, closed=typeof d.ear==='number'&&d.ear<(s.ear_threshold??.21);
+ return {eyes:typeof d.ear!=='number'?'No reading':closed?((d.closed_seconds??0)>=(s.eye_seconds??2.0)?'Closed too long':'Closed / blinking'):'Eyes open',
+ mouth:typeof d.mar!=='number'?'No reading':d.mar>(s.mar_threshold??.55)?((d.yawn_seconds??0)>=(s.yawn_seconds??1.5)?'Possible yawn':'Mouth open'):'Relaxed',
+ head:!d.pose?'No reading':d.pose.some(n=>Math.abs(n)>(s.head_degrees??25))?((d.head_seconds??0)>=(s.head_seconds??2)?'Look ahead':'Turned / tilted'):'Looking ahead',
+ level:({NORMAL:'Normal',ADVISORY:'Check attention',WARNING:'Warning',CRITICAL:'Critical',EMERGENCY_DEMO:'Critical - demo'})[d.stage],
+ tone:({NORMAL:'good',ADVISORY:'caution',WARNING:'caution',CRITICAL:'critical',EMERGENCY_DEMO:'critical'})[d.stage]};
+}
+function renderReadings(d,stale){
+ const s=indicatorStates(d,stale),valid=!['Unavailable','Camera off','Setting up'].includes(s.level);
+ const status=!d.running?(d.stage==='ERROR'?'Check camera connection':'Camera off')
+  :stale?'Camera feed delayed'
+  :d.face_quality?.startsWith('FACE NOT VISIBLE')?'Face not found'
+  :d.calibrating?'Calibrating face'
+  :valid?'Face detected':d.face_quality?friendlyMessage(d.face_quality):'Looking for face…';
+ setText('readingStatus',status);
+ $('readingRisk').hidden=!valid;
+ $('rowEyes').hidden=!valid||typeof d.ear!=='number';
+ $('rowMouth').hidden=!valid||typeof d.mar!=='number';
+ $('rowHead').hidden=!valid||!d.pose;
+ $('rowGesture').hidden=!valid;
+ $('rowActions').hidden=!valid;
+ $('eyeState').textContent=s.eyes;$('mouthState').textContent=s.mouth;$('headState').textContent=s.head;
+ $('level').textContent=s.level;$('level').className='level '+s.tone;
+ $('ear').textContent=valid?'EAR '+val(d.ear):'EAR --';$('mar').textContent=valid?'MAR '+val(d.mar):'MAR --';
+ $('closed').textContent=valid?'Closed for '+val(d.closed_seconds,1)+' sec':'Waiting for a clear view';
+ $('yawns').textContent=valid?(d.yawns_60s??0)+' possible yawns this minute':'Waiting for a clear view';
+ $('perclos').textContent=valid&&typeof d.perclos==='number'?d.perclos+'%':'--';
+ $('window').textContent=valid?'Based on '+(d.observed_seconds??0)+' sec of clear readings':'Waiting for observations';
+ $('fps').textContent=d.running&&!stale?val(d.fps,1)+' fps':'--';$('latency').textContent=valid?val(d.inference_ms,1)+' ms':'--';
+ $('lighting').textContent=d.running&&!stale?(d.low_light?'Low light':'Lighting normal'):'Camera off';
+ if(!valid){$('score').textContent='--';$('riskbar').style.width='0%'}
+}
+
+const stageNames={STOPPED:'Camera is off',STARTING:'Starting camera',STOPPING:'Stopping camera',CALIBRATING:'Learning your normal face',NORMAL:'Normal',ADVISORY:'Advisory',WARNING:'Warning',CRITICAL:'Critical warning',EMERGENCY_DEMO:'Urgent alert  |  demo only',UNAVAILABLE:'Cannot get a clear reading',ERROR:'Camera needs attention'};
+function friendlyMessage(message){return ({'Monitoring':'Your face is visible. Keep looking ahead.','Sustained mouth opening / possible yawn':'Your mouth has stayed open. You may be yawning.','Head turned or tilted: look ahead':'You have been looking away. Look ahead.','Long time eye closing: open your eyes':'Your eyes have stayed closed for more than 2 seconds. Open your eyes and take a safe rest break.','Persistent eye closure: emergency telemetry DEMO':'Your eyes are still closed. Urgent demo alert.','Elevated fatigue indicators':'Some signs suggest fatigue. Consider taking a break.','FACE NOT VISIBLE - check camera or obstruction':'Your face is not visible. Face the camera and remove any obstruction.','TOO DARK - add light; eye state uncertain':'The room is too dark. Add light to get a clear reading.','EYE STATE UNCERTAIN - check obstruction / glasses':'Your eyes are hard to see. Check the lighting or glasses.','FACE PARTLY OUTSIDE FRAME':'Move back into view so your whole face is visible.'})[message]||message}
+
+const token='__TOKEN__', $=id=>document.getElementById(id);let audio=null,sound=false,pending=false,latest=null,history=[],lastBeep=0,settingsLoaded=false,frameBusy=false,frameTag=null,restPopupKey=null,restPopupUntil=0;
+async function action(path,data={}){let r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Session-Token':token},body:JSON.stringify(data)});let d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
+function buzzerKey(alert){
+ if(alert.code==='FATIGUE_SCORE')return 'FATIGUE';
+ if(!alert.code?.startsWith('FACE_')||alert.code==='FACE_EMERGENCY_DEMO')return alert.code;
+ const message=alert.message||'';
+ if(message.startsWith('Long time eye'))return 'EYES_CLOSED';
+ if(message.startsWith('Head turned'))return 'HEAD_AWAY';
+ if(message.startsWith('Sustained mouth'))return 'YAWN';
+ return 'FATIGUE';
+}
+function setText(id,text){const element=$(id);if(element.textContent!==text)element.textContent=text}
+function visibleAlerts(d,stale){
+ if(!d.running||stale)return [];
+ const alerts=(d.active_alerts||d.driving?.alerts||[]).filter(a=>a.code!=='REST_BREAK');
+ const faceReady=!d.calibrating&&['NORMAL','ADVISORY','WARNING','CRITICAL','EMERGENCY_DEMO'].includes(d.stage);
+ return faceReady?alerts:alerts.filter(alert=>alert.object_only);
+}
+function showActions(d,stale){
+ const valid=d.running&&!stale&&!d.calibrating&&['NORMAL','ADVISORY','WARNING','CRITICAL','EMERGENCY_DEMO'].includes(d.stage),alerts=visibleAlerts(d,stale),box=$('actionPopup');
+ const emergency=valid&&d.stage==='EMERGENCY_DEMO';let a=alerts[0];let key=a?buzzerKey(a):'';let restCue=key==='YAWN'||key==='EYES_CLOSED';if(restCue){if(restPopupKey!==key){restPopupKey=key;restPopupUntil=performance.now()+3000;}if(performance.now()>restPopupUntil){a=null;}}else{restPopupKey=null;restPopupUntil=0;}box.hidden=(!a&&!emergency);
+ if(!box.hidden){const titleKey=a?buzzerKey(a):'';$('popupTitle').textContent=emergency?'Urgent driver alert':titleKey==='YAWN'||titleKey==='EYES_CLOSED'?'TAKE A REST':titleKey==='SMOKING'?'SMOKE REMINDER':a.code==='PHONE_USE'&&a.object_only?'SMARTPHONE · CRITICAL':a.code==='HANDS_RAISED'?'Both hands raised':a.code==='ONE_HAND_RAISED'?'One hand raised':a.code==='CHEST'?'Hand near chest':a.severity==='CRITICAL'?'Critical warning':a.severity==='ADVISORY'?'Advisory':'Warning active';$('popupMessage').textContent=emergency?friendlyMessage(d.message):titleKey==='YAWN'?'Yawning detected. Take a safe rest break when possible.':titleKey==='EYES_CLOSED'?'Eyes have remained closed for more than 2 seconds. Open your eyes and stop safely if needed.':a.message;box.className=emergency||a?.severity==='CRITICAL'?'urgent':''}
+ const extra=alerts.slice(1).map(alert=>alert.message);
+ setText('popupExtras',extra.join('\n'));
+ setText('alertAnnouncement',!box.hidden?[$('popupTitle').textContent,$('popupMessage').textContent,...extra].join('. '):'');
+ $('rowAlerts').hidden=!valid&&!alerts.length;
+ $('actionList').replaceChildren();
+ for(const a of alerts){const node=document.createElement('div');node.className='action-item';node.textContent=a.message;$('actionList').append(node)}
+ if(!alerts.length){$('actionList').textContent=!valid?'Waiting for clear live readings':'No action warning';restPopupKey=null;restPopupUntil=0;}
+ const sig=valid?d.signals:null;
+ $('handsState').textContent=sig?'Hands visible: '+sig.hands_visible+' / 2':'Hand tracking waiting';
+ const counts=d.counts_60s||{};
+ $('actionCounts').textContent=valid?'Last 60 seconds · Blinks: '+(counts.Blink??0)+Object.entries(counts).filter(([key])=>key!=='Blink').map(([key,count])=>' · '+key+': '+count).join(''):'';
+ $('objectState').textContent=valid?d.object_detection||'Object readings unavailable':'Phone and bottle detection waiting';
+ setText('earbudStatus',stale?'Camera feed delayed':d.running?d.earbud_status||'Starting detector':'Start monitoring to check');
+ $('faceMessage').textContent=!d.running?'Camera is off.':stale?'Camera frames delayed. Face visibility unknown.':d.face_quality==='TRACKED'?'Face is visible.':friendlyMessage(d.face_quality||'Waiting for a clear face.');
+}
+function error(e){$('feedback').textContent=e.message}
+$('start').onclick=async()=>{try{if(typeof window!=='undefined'&&!sound&&window.autoArmSound!==false){try{if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();await audio.resume();sound=true;setSoundButton()}catch(e){setText('feedback','Audio unavailable; visual warnings stay active')}}await action('start',{camera:Number($('camera').value)});reportCount=-1;$('feedback').textContent='Opening camera. Face forward for calibration.'}catch(e){error(e)}};
+$('stop').onclick=async()=>{try{await action('stop');$('feed').hidden=true;$('placeholder').hidden=false;showActions({running:false},false);$('feedback').textContent='Camera stop requested'}catch(e){error(e)}};
+$('calibrate').onclick=async()=>{try{await action('calibrate');$('feedback').textContent='Keep your eyes open and face forward for 10 continuous seconds.'}catch(e){error(e)}};
+// Fatigue classification is separate from actual active warnings; low fatigue never hides another alert.
+function conditionStatus(d,stale){
+ const tracked=!!d.running&&!stale&&!d.calibrating&&d.face_quality==='TRACKED'&&d.frame_age_seconds!=null&&d.frame_age_seconds<2&&['NORMAL','ADVISORY','WARNING','CRITICAL','EMERGENCY_DEMO'].includes(d.stage);
+ const score=d.advanced?.fatigue_score;
+ const known=tracked&&typeof score==='number'&&Number.isFinite(score);
+ const condition=!d.running?'Monitoring off':stale?'Unknown':d.calibrating?'Calibrating':!known?'Unknown':score>=85?'Critical fatigue':score>=65?'High fatigue':score>=35?'Elevated fatigue':'Normal';
+ const tone=!known?'neutral':score>=85?'critical':score>=65?'warning':score>=35?'advisory':'normal';
+ const alerts=visibleAlerts(d,stale);
+ const severities=alerts.map(a=>a.severity);
+ const severity=severities.includes('CRITICAL')||(!stale&&d.running&&d.stage==='EMERGENCY_DEMO')?'critical':severities.includes('WARNING')?'warning':severities.includes('ADVISORY')?'advisory':!tracked?'neutral':d.stage==='CRITICAL'?'critical':d.stage==='WARNING'?'warning':d.stage==='ADVISORY'?'advisory':'normal';
+ const warning=!d.running?'Not monitoring':stale?'Status unknown':severity==='critical'?'Critical warning':severity==='warning'?'Warning active':severity==='advisory'?'Advisory active':!tracked?'Status unknown':'No active warning';
+ return {condition,tone,warning,severity};
+}
+function displayCondition(d,stale){
+ const c=conditionStatus(d,stale);
+ for(const id of ['stage','driverState']){setText(id,c.condition);$(id).className='condition-pill '+c.tone;}
+ for(const id of ['cameraWarning','driverWarning']){setText(id,c.warning);$(id).className='condition-pill '+c.severity;}
+}
+function renderDriverStatus(d,stale){
+ const valid=d.running&&!stale&&!d.calibrating&&['NORMAL','ADVISORY','WARNING','CRITICAL','EMERGENCY_DEMO'].includes(d.stage);
+ const actions=valid?d.observed_actions||[]:[];
+ const alerts=valid?d.active_alerts||[]:[];
+ let status=d.running?'Waiting for clear readings':'Monitoring off';
+ if(d.calibrating)status='Calibrating face';
+ if(valid)status=alerts.length?'Attention needed':actions.length?'Monitoring current actions':'Relaxed / attentive cues';
+ displayCondition(d,stale);
+ const score=valid?(d.driver_risk??d.score):null;
+ $('attentionMeter').hidden=score==null;
+ if(score!=null)$('attentionMeter').value=score;
+ setText('attentionValue',score==null?'—':score+' / 100');
+ const current=actions.length?actions:[valid?'No unusual action detected':status];
+ const list=$('observedActions');
+ const key=JSON.stringify(current);
+ if(list.dataset.current!==key){
+  list.dataset.current=key;
+  list.replaceChildren(...current.map(label=>{const item=document.createElement('li');item.textContent=label;return item}));
+ }
+}
+let reportCount=-1,reportPending=false;
+async function refreshReport(d){
+ const count=d.activity_count??0;
+ setText('reportCount',count+' activity change'+(count===1?'':'s'));
+ if(!$('reportDetails').open||count===reportCount||reportPending)return;
+ reportPending=true;
+ try{
+  const response=await fetch('/api/report');
+  if(!response.ok)throw Error('Report unavailable');
+  const report=await response.json();
+  setText('sessionTotals',Object.entries(report.action_totals||{}).map(([name,count])=>name+': '+count).join(' · '));
+  const log=$('activityLog');
+  if(!report.activity_log.length){log.textContent='No activity recorded yet.'}
+  else{
+   const list=document.createElement('ul');
+   for(const entry of [...report.activity_log].reverse()){
+    const item=document.createElement('li');
+    const details=[...entry.actions,...entry.alerts].join(' · ');
+    item.textContent=entry.seconds+'s — '+(stageNames[entry.stage]||entry.stage)+(details?' · '+details:'');
+    list.append(item);
+   }
+   log.replaceChildren(list);
+  }
+  reportCount=count;
+ }catch(error){setText('activityLog',error.message)}
+ finally{reportPending=false}
+}
+$('reportDetails').ontoggle=()=>{if(latest)refreshReport(latest)};
+const sounding=new Set();
+function cancelTones(){
+ for(const oscillator of sounding){try{oscillator.stop()}catch(error){}}
+ sounding.clear();
+ if(typeof window!=='undefined'&&window.speechSynthesis)window.speechSynthesis.cancel();
+}
+// Alarm Settings remains in its original right-column position below LIVE METRICS.
+
+// Animated status waveform. It reflects monitoring state only; it is NOT a heart-rate/ECG measurement.
+(function initMonitoringPulse(){
+ const canvas=$('monitoringPulse');if(!canvas||typeof canvas.getContext!=='function')return;const ctx=canvas.getContext('2d');if(!ctx)return;let raf=0;
+ function draw(now){
+  const d=latest||{},active=!!d.running&&d.frame_age_seconds!=null&&d.frame_age_seconds<2&&d.face_quality==='TRACKED';
+  const score=active&&typeof d.advanced?.fatigue_score==='number'?Math.max(0,Math.min(100,d.advanced.fatigue_score)):0;
+  const elevated=score>=35;const w=canvas.clientWidth||780,h=70,ratio=Math.max(1,window.devicePixelRatio||1);
+  if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)}
+  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);const base=h/2;
+  ctx.strokeStyle='#ded8ce';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,base);ctx.lineTo(w,base);ctx.stroke();
+  // Normal fatigue stays flat. Elevated scores create short red spikes whose height scales with score.
+  ctx.strokeStyle=elevated?'#b23b38':'#9aa59c';ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();
+  const shift=elevated?(now*.055)%64:0;const spikeHeight=elevated?Math.max(5,Math.min(29,5+(score-35)/65*24)):0;
+  for(let x=0;x<=w;x+=2){let y=base;if(elevated){const phase=((x+shift)%64);if(phase>=27&&phase<31)y=base-spikeHeight*(phase-27)/4;else if(phase>=31&&phase<35)y=base-spikeHeight*(1-(phase-31)/4);else if(phase>=35&&phase<38)y=base+Math.min(4,spikeHeight*.12)*(1-(phase-35)/3);}if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke();
+  const status=$('monitorPulseState');if(status)status.textContent=!active?'WAITING FOR FACE DATA':!elevated?'NORMAL FATIGUE · STEADY':score>=85?'CRITICAL FATIGUE · SCORE '+Math.round(score):score>=65?'HIGH FATIGUE · SCORE '+Math.round(score):'FATIGUE RISING · SCORE '+Math.round(score);
+  raf=requestAnimationFrame(draw);
+ }
+ raf=requestAnimationFrame(draw);document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf)}else{cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}});
+})();;
+
+function initBuzzerControls(){
+ try{if(localStorage.getItem('third-eye:r12-seatbelt-off')!=='1'){localStorage.setItem('driver-monitor:buzzer:SEATBELT','off');localStorage.setItem('third-eye:r12-seatbelt-off','1')}}catch(error){}
+ for(const toggle of document.querySelectorAll('[data-buzzer]')){
+  const key='driver-monitor:buzzer:'+toggle.dataset.buzzer;
+  try{const saved=localStorage.getItem(key);toggle.checked=saved===null?toggle.dataset.defaultOff!=='true':saved!=='off'}catch(error){if(toggle.dataset.defaultOff==='true')toggle.checked=false}
+  toggle.onchange=()=>{
+   cancelTones();
+   try{localStorage.setItem(key,toggle.checked?'on':'off')}catch(error){}
+  };
+ }
+}
+// Single audio channel: one standard tone; priority and cadence distinguish events.
+let alarmKey=null,alarmStarted=0,alarmLast=-Infinity;
+const completedAlarmWindows=new Set();
+function alarmRule(key,severity){
+ const rules={SLUMP:[1000,5000],YAWN:[1000,3000],EYES_CLOSED:[1000,3000],BOTH_EARBUDS:[3000,Infinity],SMOKING:[3000,Infinity],PHONE_USE:[1000,Infinity],PHONE_CALL:[1000,Infinity],ONE_HAND_AWAY:[1500,Infinity],ONE_HAND_RAISED:[1500,Infinity],BOTH_HANDS_AWAY:[1000,Infinity],HANDS_RAISED:[1000,Infinity],CHEST:[1000,Infinity]};
+ return rules[key]||[severity==='CRITICAL'?1000:2200,Infinity];
+}
+function playPattern(){
+ if(!audio||audio.state!=='running'||sounding.size)return false;
+ const volume=Math.max(0,Math.min(100,Number($('volume')?.value??85)))/100;
+ if(volume===0)return false;
+ const at=audio.currentTime,duration=.22,osc=audio.createOscillator(),gain=audio.createGain();
+ osc.type='sine';osc.frequency.setValueAtTime(1800,at);osc.connect(gain);gain.connect(audio.destination);
+ gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.42*volume,at+.015);gain.gain.linearRampToValueAtTime(.42*volume,at+duration-.03);gain.gain.linearRampToValueAtTime(0,at+duration);
+ sounding.add(osc);osc.onended=()=>{sounding.delete(osc);try{osc.disconnect();gain.disconnect()}catch(e){}};osc.start(at);osc.stop(at+duration+.01);return true;
+}
+function playSelectedAlert(d,stale){
+ if(!sound||!audio||audio.state!=='running'||!d.running||stale){if(alarmKey!==null)cancelTones();alarmKey=null;completedAlarmWindows.clear();return;}
+ const rank={CRITICAL:3,WARNING:2,ADVISORY:1};
+ const eligible=visibleAlerts(d,stale).filter(a=>{const key=buzzerKey(a);const toggle=$('buzzer-'+key);return key!=='REST_BREAK'&&toggle?.checked!==false;});
+ const activeKeys=new Set(eligible.map(buzzerKey));
+ for(const key of completedAlarmWindows)if(!activeKeys.has(key))completedAlarmWindows.delete(key);
+ if(alarmKey!==null&&!activeKeys.has(alarmKey)){cancelTones();alarmKey=null;}
+ const now=performance.now();
+ // Select only the highest-priority active episode. Never alternate competing alarms between beeps.
+ const ordered=eligible.filter(a=>!completedAlarmWindows.has(buzzerKey(a))).sort((a,b)=>Number(buzzerKey(b)==='SLUMP')-Number(buzzerKey(a)==='SLUMP')||Number(buzzerKey(b)==='CHEST'&&b.severity==='CRITICAL')-Number(buzzerKey(a)==='CHEST'&&a.severity==='CRITICAL')||(rank[b.severity]||0)-(rank[a.severity]||0)||(b.priority||0)-(a.priority||0));
+ const selected=ordered[0];
+ if(!selected){if(alarmKey!==null)cancelTones();alarmKey=null;return;}
+ const key=buzzerKey(selected),[interval,windowMs]=alarmRule(key,selected.severity);
+ if(key!==alarmKey){cancelTones();alarmKey=key;alarmStarted=now;alarmLast=-Infinity;}
+ if(now-alarmStarted>=windowMs){completedAlarmWindows.add(key);cancelTones();alarmKey=null;return;}
+ if(now-alarmLast>=interval&&playPattern())alarmLast=now;
+}
+function setSoundButton(){
+ $('sound').textContent=sound?'Mute alert sound':'Turn on alert sound';
+ $('sound').setAttribute('aria-pressed',String(sound));
+ if($('soundToggle'))$('soundToggle').checked=sound;
+}
+let scanning=false;
+let cameraCount=0;
+let initialCameraScan=false;
+let scanError='';
+async function scanCameras(){
+ scanning=true;
+ scanError='';
+ $('scan').disabled=true;
+ $('start').disabled=true;
+ $('camera').disabled=true;
+ setText('connection','Checking cameras…');
+ try{
+  const select=$('camera'),previous=select.value;
+  const result=await action('cameras');
+  cameraCount=result.cameras.length;
+  const devices=result.devices||result.cameras.map(i=>({id:i,name:'Camera '+i,named:false}));
+  const options=devices.map(device=>new Option(device.name+(device.named?'':' (verified)'),String(device.id)));
+  const manual=Array.from({length:9},(_,i)=>i).filter(i=>!devices.some(d=>d.id===i)).map(i=>new Option('Camera '+i+' (manual fallback)',String(i)));
+  select.replaceChildren(...options,...manual);
+  select.title=devices.length?'Choose the detected camera name, or use a manual fallback.':'No camera verified; try a manual index.';
+  if(!cameraCount)scanError='No verified camera; select an index and try Start';
+  if(result.cameras.map(String).includes(previous))select.value=previous;
+  else if(devices.length)select.value=String(devices[0].id);
+ }catch(error){
+  cameraCount=0;
+  scanError='Camera scan unavailable';
+  $('camera').replaceChildren(...Array.from({length:9},(_,i)=>new Option('Camera '+i+' (try manually)',String(i))));
+  setText('feedback',error.message);
+ }finally{
+  scanning=false;
+  updateCameraControls(latest??{running:false});
+ }
+}
+function updateCameraControls(d,stale=false){
+ const opening=d.stage==='STARTING';
+ if(d.running&&d.camera_index!=null){const select=$('camera');const value=String(d.camera_index);if(!Array.from(select.options||[]).some(o=>o.value===value))select.add(new Option(d.camera_name||'Camera '+value,value));select.value=value;}
+ const status=scanning?'Checking cameras…':opening?'Opening camera…':d.running&&d.stage!=='ERROR'&&!stale&&d.frame_age_seconds!=null?'Connected · '+(d.camera_name||'Camera '+(d.camera_index??'')):stale?'Camera feed delayed':scanError||(cameraCount?cameraCount+' detected · preview off':'Select camera or scan');
+ setText('connection',status);
+ $('start').disabled=scanning||d.running;
+ $('scan').disabled=scanning||d.running;
+ $('camera').disabled=scanning||d.running;
+ for(const id of ['stop','calibrate'])$(id).disabled=!d.running;
+}
+$('scan').onclick=scanCameras;
+function beep(freq=740,duration=.18){if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.connect(g);g.connect(audio.destination);o.frequency.value=freq;g.gain.setValueAtTime(.12,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);o.start();o.stop(audio.currentTime+duration);sounding.add(o);o.onended=()=>sounding.delete(o)}
+$('sound').onclick=async()=>{try{if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();await audio.resume();sound=!sound;window.autoArmSound=sound;if(!sound)cancelTones();setSoundButton();if(sound)playPattern();$('feedback').textContent=sound?'Sound enabled. Keep this tab active and laptop volume audible.':'Sound muted'}catch(e){error(e)}};
+$('save').onclick=async()=>{try{const d={};for(let k of ['ear_threshold','mar_threshold','eye_seconds','head_degrees','head_seconds','blink_limit'])d[k]=Number($(k).value);d.gamma=$('gamma').checked;await action('settings',d);$('feedback').textContent='Settings applied. Face and action counters reset.'}catch(e){error(e)}};
+$('report').onclick=async()=>{try{let r=await fetch('/api/report');if(!r.ok)throw Error('Report unavailable');let d=await r.json();const escapeCell=value=>'"'+String(value??'').replaceAll('"','""')+'"';const rows=[['Timestamp (IST)','Elapsed seconds','Stage','Actions','Alerts','Driver risk'],...(d.activity_log||[]).map(e=>[e.timestamp_ist||'',e.seconds,e.stage,(e.actions||[]).join('; '),(e.alerts||[]).join('; '),e.attention_risk])];let csv='\ufeff'+rows.map(row=>row.map(escapeCell).join(',')).join('\r\n');let url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));let a=document.createElement('a');a.href=url;a.download='Driver-Monitor-history.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){error(e)}};
+function warningTone(urgent){
+ if(!audio||audio.state!=='running')return;
+ const choice=(typeof window!=='undefined'&&window.selectedAlertTone)||'beep'; if(choice==='voice'&&window.speechSynthesis){speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance('Attention. Please stay alert.');utterance.volume=Number(document.getElementById('volume')?.value??70)/100;speechSynthesis.speak(utterance);return;}
+ const volume=Number((typeof window!=='undefined' ? document.getElementById('volume')?.value : 70)??70)/100;
+ const t=audio.currentTime,bursts=urgent?4:2;
+ for(let i=0;i<bursts;i++){const o=audio.createOscillator(),g=audio.createGain(),start=t+i*(urgent?.26:.24),duration=urgent?.23:.16;o.type='triangle';o.frequency.setValueAtTime(choice==='chime'?1000:choice==='pulse'?520:urgent?(i%2?1050:720):780,start);o.connect(g);g.connect(audio.destination);g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime((urgent?.26:.17)*volume,start+.025);g.gain.linearRampToValueAtTime(0,start+duration);o.start(start);o.stop(start+duration+.01);sounding.add(o);o.onended=()=>sounding.delete(o)}
+}
+$('testStrong').onclick=async()=>{try{if(!audio)audio=new(window.AudioContext||window.webkitAudioContext)();await audio.resume();sound=true;setSoundButton();cancelTones();playPattern();$('feedback').textContent='Strong sound test only. This is not a detected driving action. Sound is enabled.'}catch(e){error(e)}};
+function val(n,d=2){return typeof n==='number'?n.toFixed(d):'--'}
+function chart(){let c=$('chart'),ctx=c.getContext('2d');c.width=c.clientWidth*devicePixelRatio;c.height=100*devicePixelRatio;ctx.scale(devicePixelRatio,devicePixelRatio);let w=c.clientWidth;ctx.strokeStyle='#235bd5';ctx.lineWidth=2;ctx.beginPath();let pen=false;history.forEach((n,i)=>{if(n===null){pen=false;return}let x=i/59*w,y=95-n*.85;if(pen)ctx.lineTo(x,y);else ctx.moveTo(x,y);pen=true});ctx.stroke()}
+async function poll(){if(pending)return;pending=true;try{let r=await fetch('/api/status');if(!r.ok)throw Error('Server unavailable');let d=await r.json();if(d.build!=='__BUILD__')throw Error('Different dashboard version');latest=d;window.driverLatest=d;
+const stale=d.running&&d.stage!=='STARTING'&&d.frame_age_seconds>2;let stage=stale?'UNAVAILABLE':d.stage;
+$('stage').textContent=(stageNames[stage]||stage.replaceAll('_',' '));$('message').textContent=stale?'Camera frames delayed; alarm state unknown':friendlyMessage(d.message);
+let color=['CRITICAL','EMERGENCY_DEMO'].includes(stage)?'#ff6b6b':stage==='WARNING'?'#ffb75d':stage==='ADVISORY'?'#ffe08a':stage==='NORMAL'?'#b6ef84':'#9db1c1';$('dot').style.background=color;
+$('score').textContent=stale?'--':(d.score??'--');$('riskbar').style.width=(stale?0:d.score??0)+'%';$('riskbar').style.background=color;
+renderReadings(d,stale);showActions(d,stale);renderDriverStatus(d,stale);refreshReport(d);
+$('cal').textContent=d.calibrating?'Face setup: '+(d.calibration_seconds??0)+' / 10 seconds. Look ahead.':'';
+const g=d.gesture;
+$('gestureLabel').textContent=d.running&&!stale&&g?g.label:'Not tracking';
+$('gestureDetail').textContent=d.running&&!stale&&g?g.message:'Start the camera and show your shoulders and hands.';
+$('gestureTime').textContent=d.running&&!stale&&g&&g.seconds>0?'Held for '+g.seconds.toFixed(1)+' seconds':'';
+const eventKey=JSON.stringify(d.events??[]);if(window.lastEventKey!==eventKey){window.lastEventKey=eventKey;$('events').replaceChildren();for(let event of d.events??[]){let div=document.createElement('div');div.className='event';let b=document.createElement('b');b.textContent=(stageNames[event.stage]||event.stage.replaceAll('_',' '));let s=document.createElement('small');s.textContent=event.seconds+'s  |  '+friendlyMessage(event.message);div.append(b,s);$('events').append(div)}}
+if(!settingsLoaded&&d.settings){for(let k of ['ear_threshold','mar_threshold','eye_seconds','head_degrees','head_seconds','blink_limit'])$(k).value=d.settings[k];$('gamma').checked=d.settings.gamma;settingsLoaded=true}
+updateCameraControls(d,stale);
+if(!initialCameraScan&&!d.running){initialCameraScan=true;scanCameras();}
+playSelectedAlert(d,stale);
+
+history.push(stale?null:d.driver_risk??d.score??null);if(history.length>60)history.shift();chart();
+if(!d.running||stale||d.stage==='ERROR'){$('feed').hidden=true;$('placeholder').hidden=false;$('placeholder').textContent=d.running?'Waiting for camera frames...':d.message}
+}catch(e){setText('connection','Local server disconnected');$('start').disabled=true;$('stage').textContent='Connection lost';$('message').textContent=e.message+' — Open the latest RUN_WEBSITE.cmd.';latest=null;window.driverLatest=null;playSelectedAlert({running:false},true);renderDriverStatus({running:false},true);renderReadings({running:false},true);showActions({running:false},true);$('gestureLabel').textContent='Not tracking';$('gestureDetail').textContent='Reconnect to the local server';$('gestureTime').textContent='';$('feed').hidden=true;$('placeholder').hidden=false}finally{pending=false}}
+async function frame(){if(document.hidden||frameBusy||!latest?.running||(latest.stage!=='STARTING'&&(latest.preview_age_seconds??latest.frame_age_seconds)>2))return;frameBusy=true;try{let r=await fetch('/frame.jpg?t='+Date.now(),{headers:frameTag?{'If-None-Match':frameTag}:{}});if(r.status!==200)return;frameTag=r.headers.get('ETag');let blob=await r.blob(),url=URL.createObjectURL(blob);await new Promise(resolve=>{let img=$('feed');img.onload=()=>{URL.revokeObjectURL(url);if(latest?.running){img.hidden=false;$('placeholder').hidden=true}resolve()};img.onerror=()=>{URL.revokeObjectURL(url);resolve()};img.src=url})}catch(e){}finally{frameBusy=false}}
+setInterval(poll,500);setInterval(frame,40);
+if(typeof window!=='undefined'){initBuzzerControls();setSoundButton()}
+poll();
+
+  </script>
+  <script src="/static/console.js"></script>
+  <script>
+
+const faceEnabled=document.getElementById('faceEnabled');
+document.getElementById('registerFace').onclick=async()=>{if(!confirm('Confirm this person consents to face registration and local storage.'))return;try{await action('face/register',{name:document.getElementById('driverName').value,consent:true});alert('Face registered locally')}catch(e){alert(e.message)}};
+faceEnabled.onchange=async()=>{if(faceEnabled.checked&&!confirm('Enable local face matching, attendance and local anonymous-driver snapshots? No images are sent to the phone.')){faceEnabled.checked=false;return}try{await action('face/enable',{enabled:faceEnabled.checked})}catch(e){faceEnabled.checked=false;alert(e.message)}};
+let relayArmPending=false,relayArmError="";
+const relayPort=document.getElementById('relayPort'),relayStatus=document.getElementById('relayStatus'),relayArm=document.getElementById('relayArm');
+document.getElementById('relayConnect').onclick=async()=>{relayArmError='';try{await action('phone/connect',{port:relayPort.value});relayStatus.textContent='Checking phone reply…'}catch(e){relayStatus.textContent=e.message}};
+document.getElementById('relayDisconnect').onclick=async()=>{relayArmError='';try{await action('phone/disconnect');relayArm.checked=false}catch(e){relayStatus.textContent=e.message}};
+relayArm.onchange=async()=>{
+ if(relayArmPending)return;
+ const requested=relayArm.checked,summary=$('relayArmSummary');
+ if(requested&&!confirm('Enable real call and GPS SMS to your trusted contact only for chest gestures held 10 seconds?')){relayArm.checked=false;summary.checked=false;return}
+ relayArmPending=true;relayArmError='';relayArm.disabled=true;summary.disabled=true;summary.checked=requested;
+ relayStatus.textContent='Checking phone readiness…';$('relayStatusSummary').textContent='Checking phone readiness…';
+ try{await action('phone/arm',{enabled:requested});if(window.driverLatest)window.driverLatest.auto_sos_enabled=requested;relayArm.checked=requested;summary.checked=requested;}
+ catch(e){relayArmError=e.message;relayArm.checked=false;summary.checked=false;relayStatus.textContent=relayArmError;$('relayStatusSummary').textContent=relayArmError;}
+ finally{relayArmPending=false;relayArm.disabled=false;summary.disabled=false;}
+};
+setInterval(()=>{let d=window.driverLatest;if(!d)return;if(d.face_identity){faceEnabled.checked=d.face_identity.enabled;document.getElementById('faceIdentity').textContent=(d.face_identity.name||'No match')+' • '+d.face_identity.status}document.getElementById('nightMode').textContent=d.night_mode?'Night hours • lighting correction when needed':'Day hours';if(!relayArmPending){if(d.phone_link)relayStatus.textContent=relayArmError||d.phone_link.status+' • '+d.phone_link.detail;relayArm.checked=!!d.auto_sos_enabled}},1000);
+
+function updateHeaderClock(){
+ const now=new Date();
+ const options={timeZone:'Asia/Kolkata'};
+ const date=new Intl.DateTimeFormat('en-GB',{...options,day:'2-digit',month:'short',year:'numeric'}).format(now);
+ const time=new Intl.DateTimeFormat('en-US',{...options,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(now);
+ setText('istDate',date);setText('istTime',time);
+}
+updateHeaderClock();setInterval(updateHeaderClock,1000);
+  </script>
+  <script>
+    (() => {
+      const el = id => document.getElementById(id);
+      const text = (id, value) => { const node = el(id); if (node && node.textContent !== String(value)) node.textContent = String(value); };
+      const setDot = (id, online) => { const node = el(id); if (!node) return; node.classList.toggle('online', !!online); node.classList.toggle('offline', !online); };
+      let lastHistoryCount = -1;
+      let historyBusy = false;
+
+      function updateLiveReadings(d) {
+        const stale = !!d.running && d.stage !== 'STARTING' && Number(d.frame_age_seconds) > 2;
+        const tracked = !!d.running && !stale && !d.calibrating && d.face_quality === 'TRACKED';
+        const state = tracked ? indicatorStates(d, false) : null;
+        text('liveEyes', state ? state.eyes : 'Unknown');
+        const mouth = state ? state.mouth : 'Unknown';
+        text('liveYawning', mouth === 'Possible yawn' ? 'Possible yawn' : mouth === 'Mouth open' ? 'Mouth open' : mouth === 'Relaxed' ? 'Not detected' : 'Unknown');
+        const objects = Array.isArray(d.objects) ? d.objects : [];
+        const phoneReady = String(d.object_detection || '').startsWith('Ready');
+        const phoneDetected = objects.some(item => item && item.label === 'cell phone') || (d.active_alerts || []).some(item => item.code === 'PHONE_USE');
+        text('livePhone', !d.running || stale || !phoneReady ? 'Unknown' : phoneDetected ? 'Detected' : 'Not detected');
+        text('liveEarbud', !d.running || stale ? 'Unknown' : d.earbud_status || 'Checking');
+        const blink = tracked ? (d.advanced?.blink_frequency_60s ?? d.blink_frequency_60s ?? d.counts_60s?.Blink) : null;
+        const yawns = tracked ? (d.advanced?.yawns_60s ?? d.yawns_60s) : null;
+        text('liveBlinkRate', typeof blink === 'number' ? `${Math.round(blink)} / min` : '— / min');
+        text('liveYawnRate', typeof yawns === 'number' ? `${Math.round(yawns)} / min` : '— / min');
+        const fatigue = el('quickFatigue')?.textContent || '—';
+        const numeric = Number.parseFloat(fatigue);
+        el('liveFatigueBar').style.width = Number.isFinite(numeric) ? `${Math.max(0, Math.min(100, numeric))}%` : '0%';
+        const fatigueMetric = tracked ? d.advanced?.fatigue_score : null;
+        text('metric-fatigue', typeof fatigueMetric === 'number' ? `${Math.round(fatigueMetric)} / 100` : '—');
+        const pose = tracked && Array.isArray(d.pose) ? d.pose : null;
+        text('metric-head-yaw', pose && Number.isFinite(pose[0]) ? `${Math.round(pose[0])}°` : '—');
+        text('metric-head-pitch', pose && Number.isFinite(pose[1]) ? `${Math.round(pose[1])}°` : '—');
+        text('metric-head-roll', pose && Number.isFinite(pose[2]) ? `${Math.round(pose[2])}°` : '—');
+        const phone = d.phone_link || {};
+        const mobileConnected = phone.status === 'Connected';
+        const webcamConnected = !!d.running && !stale && d.stage !== 'ERROR';
+        const engineConnected = d.stage !== 'ERROR';
+        text('statusMobile', mobileConnected ? 'Connected' : phone.status || 'Disconnected');
+        text('statusWebcam', webcamConnected ? 'Connected' : 'Disconnected');
+        text('statusEngine', engineConnected ? 'Connected' : 'Needs attention');
+        setDot('mobileStatusDot', mobileConnected);
+        setDot('webcamStatusDot', webcamConnected);
+        setDot('engineStatusDot', engineConnected);
+        if(!relayArmPending){text('relayStatusSummary', relayArmError || (phone.status ? `${phone.status}${phone.detail ? ' · ' + phone.detail : ''}` : 'Not connected'));
+        if (el('relayArmSummary')) el('relayArmSummary').checked = !!d.auto_sos_enabled;}
+        const stateText = !d.running ? 'Waiting for camera' : stale ? 'Camera feed delayed' : d.calibrating ? 'Calibrating face' : (stageNames[d.stage] || d.stage || 'Monitoring');
+        displayCondition(d,stale);
+        text('readyStatus', !d.running ? (d.stage === 'ERROR' ? 'CHECK CAMERA' : 'READY TO MONITOR') : stale ? 'FEED DELAYED' : 'MONITORING ACTIVE');
+      }
+
+      function elapsedTime(seconds) {
+        const total = Math.max(0, Math.floor(Number(seconds) || 0));
+        const h = String(Math.floor(total / 3600)).padStart(2, '0');
+        const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+        const s = String(total % 60).padStart(2, '0');
+        return `${h}:${m}:${s}`;
+      }
+
+      function eventTime(entry, current) {
+        if (entry.timestamp_ist) {
+          const exact = new Date(entry.timestamp_ist);
+          if (Number.isFinite(exact.getTime())) return exact.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+        }
+        const now = current?.ist_time ? new Date(current.ist_time) : new Date();
+        const sessionSeconds = Number(current?.advanced?.session_seconds);
+        const elapsed = Number(entry.seconds);
+        if (Number.isFinite(now.getTime()) && Number.isFinite(sessionSeconds) && Number.isFinite(elapsed) && sessionSeconds >= elapsed) {
+          const eventDate = new Date(now.getTime() - (sessionSeconds - elapsed) * 1000);
+          return eventDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+        }
+        return elapsedTime(elapsed);
+      }
+
+      function riskInfo(entry) {
+        const score = Number(entry.attention_risk);
+        if (Number.isFinite(score)) {
+          if (score >= 85) return { label: 'Critical', cls: 'critical', value: `${Math.round(score)} / 100` };
+          if (score >= 65) return { label: 'High', cls: 'high', value: `${Math.round(score)} / 100` };
+          if (score >= 35) return { label: 'Medium', cls: 'medium', value: `${Math.round(score)} / 100` };
+          return { label: 'Low', cls: 'low', value: `${Math.round(score)} / 100` };
+        }
+        const stage = String(entry.stage || '').toUpperCase();
+        if (stage.includes('CRITICAL') || stage.includes('EMERGENCY')) return { label: 'High', cls: 'high', value: '—' };
+        if (stage.includes('WARNING')) return { label: 'Medium', cls: 'medium', value: '—' };
+        return { label: 'Low', cls: 'low', value: '—' };
+      }
+
+      async function updateHistory(force = false) {
+        const d = window.driverLatest;
+        if (!d || historyBusy) return;
+        const count = Number(d.activity_count || 0);
+        if (!force && count === lastHistoryCount) return;
+        historyBusy = true;
+        try {
+          const response = await fetch('/api/report');
+          if (!response.ok) throw new Error('History is unavailable');
+          const report = await response.json();
+          const rows = Array.isArray(report.activity_log) ? report.activity_log.slice(-6).reverse() : [];
+          const body = el('historyRows');
+          body.replaceChildren();
+          if (!rows.length) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td'); td.colSpan = 3; td.className = 'empty-row'; td.textContent = 'No activity recorded yet.';
+            tr.append(td); body.append(tr);
+          } else {
+            for (const entry of rows) {
+              const tr = document.createElement('tr');
+              const event = document.createElement('td');
+              const eventName = (entry.alerts || [])[0] || (entry.actions || [])[0] || stageNames[entry.stage] || entry.stage || 'Activity';
+              event.textContent = eventName;
+              const time = document.createElement('td'); time.textContent = eventTime(entry, d);
+              const risk = document.createElement('td');
+              const info = riskInfo(entry);
+              const badge = document.createElement('span'); badge.className = `risk-label ${info.cls}`;
+              const dot = document.createElement('i'); dot.className = 'risk-dot';
+              const label = document.createElement('span'); label.textContent = info.label;
+              const value = document.createElement('small'); value.textContent = info.value;
+              badge.append(dot, label, value); risk.append(badge);
+              tr.append(event, time, risk); body.append(tr);
+            }
+          }
+          lastHistoryCount = count;
+        } catch (error) {
+          text('historyRows', error.message);
+        } finally { historyBusy = false; }
+      }
+
+      el('downloadHistoryTop').addEventListener('click', () => el('report').click());
+      el('soundToggle').addEventListener('change', () => el('sound').click());
+      const soundSync = () => { el('soundToggle').checked = el('sound').getAttribute('aria-pressed') === 'true'; };
+      const soundObserver = new MutationObserver(soundSync);
+      soundObserver.observe(el('sound'), { attributes: true, attributeFilter: ['aria-pressed'] });
+      soundSync();
+
+      const relayDialog = el('relayDialog');
+      el('openRelayDialog').addEventListener('click', () => relayDialog.showModal());
+      el('closeRelayDialog').addEventListener('click', () => relayDialog.close());
+      relayDialog.addEventListener('click', event => { if (event.target === relayDialog) relayDialog.close(); });
+      el('relayArmSummary').addEventListener('change', event => {
+        el('relayArm').checked = event.target.checked;
+        el('relayArm').dispatchEvent(new Event('change'));
+      });
+
+
+      const driversDialog = el('driversDialog');
+      el('viewDrivers').addEventListener('click', async () => {
+        const list = el('driversList'); list.replaceChildren();
+        el('driversEmpty').hidden = true;
+        const loading = document.createElement('li'); loading.textContent = 'Loading registered drivers…'; list.append(loading);
+        driversDialog.showModal();
+        try {
+          const response = await fetch('/api/face/list', { headers: { 'X-Session-Token': token } });
+          if (!response.ok) throw new Error('Could not load local driver list');
+          const data = await response.json();
+          list.replaceChildren();
+          const names = Array.isArray(data.drivers) ? data.drivers : [];
+          if (!names.length) { el('driversEmpty').hidden = false; return; }
+          for (const name of names) { const li = document.createElement('li'); li.textContent = name; list.append(li); }
+        } catch (error) { list.replaceChildren(); const li = document.createElement('li'); li.textContent = error.message; list.append(li); }
+      });
+      el('closeDrivers').addEventListener('click', () => driversDialog.close());
+      driversDialog.addEventListener('click', event => { if (event.target === driversDialog) driversDialog.close(); });
+
+      setInterval(() => {
+        const d = window.driverLatest;
+        if (d) { updateLiveReadings(d); updateHistory(); }
+      }, 500);
+      updateHistory(true);
+    })();
+  </script>
+</body>
+</html>

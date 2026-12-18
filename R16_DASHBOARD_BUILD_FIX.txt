@@ -1,0 +1,30 @@
+THIRD EYE R16 — DASHBOARD + RELAY BUILD FIX
+
+This package preserves the R16 dashboard, detection models, alarm behavior,
+and chest-only emergency protocol. It incorporates the corrected Android
+Gradle launcher from THIRD-EYE-R16-Relay-Build-Fix.zip, with a shortcut at
+the dashboard root. No detection or dashboard runtime logic was changed.
+
+1. Extract the entire ZIP into a new folder.
+2. Stop the previous dashboard server and run RUN_WEBSITE.cmd.
+3. To compile the compatible phone app, run BUILD_RELAY_APP.cmd in this
+   folder. The launcher checks the wrapper and invokes it by full path.
+   On success it opens the location of relay-android-source/THIRD-EYE-Relay.apk.
+   Internet, Android SDK 35 and a compatible Java installation are needed.
+4. After installing the new APK, pair and connect the phone as documented
+   in START_HERE.md. Enable emergency calling only with a consenting contact.
+
+Chest warning: 5 seconds. Chest emergency call + reason/GPS SMS: 10 seconds.
+Slump: local alarm only. No image or WhatsApp transfer.
+
+No newly compiled APK is included. Android build and real camera, Bluetooth,
+SMS, GPS and call behavior must be verified on the target devices.
+
+R17 Smoke Reminder
+- Existing cigarette detector remains unchanged.
+- Experimental camera-only visual haze cue runs at 5 Hz in the tracked driver's region.
+- Persistent possible smoke/vapour triggers the existing SMOKING warning, a SMOKE REMINDER popup and a single local high-frequency beep every 3 seconds while the warning remains the highest-priority enabled alert.
+- Clears automatically when the cue clears or the face is lost. Cigarette and visual cues share the same warning and count.
+- No new dependencies, cloud processing, images, messages or call rules. Actual FPS and chest-only escalation are unchanged.
+- This is not a trained smoke recognition model: steam, dust, fog and reflections can be false positives; faint, dark, stationary or obscuring smoke may not be detected. Stable clear view is required to build a reference. Synthetic tests are not real camera validation.
+- Start using OPEN_NEW_DASHBOARD.cmd as in R16. Enable the Smoking / visible smoke toggle and alert sound. Test safely with a stationary camera/replay before using.

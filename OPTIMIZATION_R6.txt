@@ -1,0 +1,46 @@
+THIRD EYE R6 - changes based on actual R5 benchmark
+
+Measured on user's laptop (R5, not R6):
+- CUDA 2.11.0+cu128 active; actual CUDA calculation passed.
+- Calibration completed. Monitoring samples averaged 6.87 FPS.
+- Face-only model: 22.65 ms mean, p95 27.12 ms; face present in 60/60 frames.
+- Full monitoring face stage: 97.46 ms mean, loop 142.02 ms mean.
+- Persistence: 0.09 ms, therefore disk writing is not the dominant bottleneck.
+- Four logical CPUs saturated; this suggests contention but does not by itself
+  prove which native pool or external process owns that CPU usage.
+- Prior resource logger watched Windows' 4.1 MB venv redirector. Its 0% CPU
+  reading did not represent the actual inference interpreter or its children.
+
+R6:
+1. Move all auxiliary MediaPipe hand, pose and object graphs into one spawned
+   process. Face graph and YOLO workers stay in the main interpreter.
+2. Split the process's allowed logical CPU IDs into main and auxiliary partitions
+   when at least four IDs are available; no assumption about P/E-core numbering.
+   On 16 allowed CPUs, main receives 12 and auxiliary receives 4. This is a
+   scheduling policy to test, not a proven optimal topology-specific allocation.
+3. One shared RGB memory slot and one outstanding task; no frame queue, no RGB
+   pickling per task. Original inference sizes, models, thresholds and freshness
+   expiry retained. Failed auxiliary submission produces explicit unknown/error
+   while the face loop continues.
+4. Resource logger now includes venv redirector descendants, actual inference
+   interpreter, auxiliary process, combined CPU and sum RSS. Shared pages can
+   appear more than once in sum RSS. New-process CPU first sample is unknown.
+5. LatestCapture reports real delivered camera FPS and captured/discarded counts.
+   Camera read intervals around 67 ms in R5 also need checking: processing only
+   fresh frames cannot exceed the actual camera rate. A requested 30 FPS setting
+   is not evidence of 30 delivered FPS.
+6. Updater stops descendants of the matched project dashboard before replacing
+   native dependencies, avoiding orphan workers from this project's process tree.
+7. Existing R5 smartphone class, bounded work, calibration, UI/font and consent
+   behavior retained. No new weights, retraining or accuracy claims.
+
+Validation here: 105 Python tests and 38 JS checks; includes actual spawn with a
+synthetic shared-memory RGB frame, cleanup, broken-worker error handling,
+logical-CPU partitioning and resource aggregation. Existing model algorithms
+are tested with fixtures/mocks, not Windows webcam/CUDA hardware.
+R6 has not yet been benchmarked on the user's laptop. No 20 FPS guarantee.
+
+Apply-ThirdEye-R6.ps1 updates inspected R3/R4/R5 trees after source hash checks,
+backs up existing files, verifies CUDA, runs regressions and benchmark_r6.py.
+Report and raw status go into performance/r6-*. Models, enrolments and records
+are not overwritten. SMS/identity opt-in settings are not automatically armed.

@@ -1,0 +1,35 @@
+THIRD EYE R4 - changes and evidence
+
+Baseline supplied by user: mean 8.16 FPS, face 72.26 ms, loop 114.59 ms;
+object background 321.82 ms. Torch 2.15.0+cpu; CUDA unavailable.
+
+Changes:
+- Limit OpenCV threads to one; limit BLAS and PyTorch intra-op pools to two
+  to reduce competition among independently running model workers.
+- Native thread environment configured before native imports.
+- Device selection occurs before YOLO model load. Existing CUDA device=0
+  selection retained; installer replaces CPU-only torch with previously
+  successful CUDA128 torch/torchvision versions and verifies actual CUDA work.
+- Bounded secondary worker publishes each model result independently instead
+  of holding hand/pose results until an entire object-detection batch finishes.
+  Overdue-job scheduling prevents starvation. Original freshness expiry stays.
+- Calibration accumulates ten seconds of accepted open-eye observations;
+  short blinks pause rather than discard progress. Face loss resets Engine
+  calibration, prolonged rejected observations reset progress. Invalid gaps
+  cannot count as eye closure. Tier A excludes rejected eye samples from time.
+- Calibration rejection reason and actual YOLO device exposed in status API.
+- New 90-second live benchmark separates monitoring from calibration samples.
+
+Unchanged: UI/fonts/assets, detector weights, inference image sizes, confidence
+thresholds, face blendshape obstruction check, consent and SOS defaults.
+
+Validation on Linux: 94 Python unit tests, 38 JavaScript checks, syntax compile.
+Windows PowerShell, physical webcam/CUDA throughput and detection accuracy
+have NOT been executed in this environment. No 20 FPS guarantee. MediaPipe
+Tasks stays on its existing CPU backend; installing CUDA torch does not move it.
+Power draw or total Task Manager GPU utilisation alone is not a bottleneck proof.
+
+Use benchmark_r4.py via project Python for actual target-machine measurements.
+The supplied Apply-ThirdEye-R4.ps1 performs a source hash check and backup,
+updates only the R3 source files, installs CUDA torch, verifies CUDA and runs
+this benchmark. It terminates only matching project web_app.py processes.

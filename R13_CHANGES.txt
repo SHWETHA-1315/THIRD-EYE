@@ -1,0 +1,8 @@
+HISTORICAL NOTES — R15 supersedes previous relay behavior. See R15_CHANGES.txt.
+
+THIRD EYE R13 — Unified alarm and relay build configuration patch
+- Removed only REST_BREAK (long monitoring session / recurring fatigue) from the active alert engine, alarm settings and event mapping. Yawn, eye-closure, fatigue-trend, recovery, seat belt and other detections remain enabled according to existing settings.
+- All active alarms use one standard short beep. One audio oscillator at a time. Highest priority active alert controls playback; slump has precedence. Existing event-specific timing remains (yawn and eye 3-second window; slump 5-second window; earbuds 3-second intervals). Visual warnings remain separate.
+- Added AndroidX Gradle flag required by the existing FileProvider dependency. Phone startup error text remains visible when service stops. Auto-call setting cannot be changed while relay is running. No new calling/SMS behavior added.
+- BUILD_RELAY_APP.cmd creates an APK on a compatible Windows Android build environment and writes BUILD_RELAY_LOG.txt if it fails.
+- Validation: 133 Python unit/API tests; 38 existing JS checks; new unified alarm test passed. Actual audio output, camera and phone hardware untested. Android build attempted but Gradle download failed; no updated APK compiled. The user's new error screenshot was not supplied yet, so the exact reported app error is not diagnosed.

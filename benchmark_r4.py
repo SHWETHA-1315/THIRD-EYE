@@ -1,0 +1,72 @@
+"""Actual app sampling; reports timing evidence without claiming detection accuracy."""
+import json, re, socket, subprocess, sys, time, traceback, urllib.request
+from pathlib import Path
+from statistics import mean
+
+root=Path(__file__).resolve().parent
+out=root/'performance'/('r4-'+time.strftime('%Y%m%d-%H%M%S'))
+out.mkdir(parents=True,exist_ok=True)
+lines=[]; samples=[]; server=None
+
+def log(value):
+    text=str(value); print(text,flush=True);lines.append(text)
+def fetch(base,path,payload=None,token=None):
+    headers={'Content-Type':'application/json'}
+    if token:headers['X-Session-Token']=token
+    req=urllib.request.Request(base+path,data=None if payload is None else json.dumps(payload).encode(),headers=headers)
+    with urllib.request.urlopen(req,timeout=8) as response:return response.read().decode()
+try:
+    import torch
+    log('Python: '+sys.executable)
+    log('Torch: '+torch.__version__+'; CUDA available: '+str(torch.cuda.is_available()))
+    if torch.cuda.is_available():
+        log('GPU: '+torch.cuda.get_device_name(0))
+        x=torch.ones((256,256),device='cuda');y=x@x;torch.cuda.synchronize()
+        log('Actual CUDA matrix calculation: OK')
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
+    base='http://127.0.0.1:'+str(port)
+    with (out/'server.log').open('w',encoding='utf-8') as handle:
+        server=subprocess.Popen([sys.executable,str(root/'web_app.py'),'--port',str(port)],cwd=root,stdout=handle,stderr=subprocess.STDOUT)
+    deadline=time.monotonic()+90;html=None
+    while time.monotonic()<deadline:
+        if server.poll() is not None:raise RuntimeError('Server exited; see server.log')
+        try:html=fetch(base,'/');break
+        except Exception:time.sleep(1)
+    if html is None:raise RuntimeError('Server startup timed out')
+    match=re.search(r"const\s+token\s*=\s*['\"]([^'\"]+)['\"]",html)
+    if not match:raise RuntimeError('Session token not found')
+    log('Camera start: '+fetch(base,'/api/start',{'camera':0},match.group(1)))
+    log('Dashboard '+base+'; sampling for 90 seconds')
+    deadline=time.monotonic()+90
+    while time.monotonic()<deadline:
+        try:
+            data=json.loads(fetch(base,'/api/status'))
+            samples.append({'time':time.time(),'status':data})
+            log(json.dumps({k:data.get(k) for k in ('stage','fps','face_quality','calibration_seconds','calibration_reason','runtime','performance')},default=str))
+            if data.get('stage')=='ERROR':log(data.get('message'));break
+        except Exception as exc:log(repr(exc))
+        time.sleep(3)
+    usable=[s['status'] for s in samples[4:] if isinstance(s['status'].get('fps'),(int,float)) and s['status']['fps']>0]
+    monitoring=[s for s in usable if s.get('stage') not in ('STARTING','CALIBRATING','UNAVAILABLE','ERROR')]
+    for label,rows in [('All processing samples',usable),('Monitoring samples',monitoring)]:
+        if rows:
+            log(label+': mean FPS %.2f; samples %d'%(mean(d['fps'] for d in rows),len(rows)))
+            for key in ('capture_ms','preprocess_ms','face_ms','jpeg_ms','loop_ms','aux_hands_ms','aux_body_ms','aux_objects_ms'):
+                values=[d.get('performance',{}).get(key) for d in rows]
+                values=sorted(v for v in values if isinstance(v,(int,float)))
+                if values:log('%s mean %.2f ms, sampled p95 %.2f ms'%(key,mean(values),values[min(len(values)-1,int(len(values)*.95))]))
+        else:log(label+': unavailable; do not treat calibration as completed')
+    log('20 FPS requires <=50 ms average frame interval; not guaranteed by CUDA setup.')
+    log('Asynchronous worker times overlap. Sampled stage timings are not end-to-end camera latency.')
+    log('No labelled accuracy evaluation performed. All inference resolutions and weights retained.')
+    log('Dashboard left running: '+base)
+except Exception:log(traceback.format_exc())
+finally:
+    (out/'status.json').write_text(json.dumps(samples,indent=2,default=str),encoding='utf-8')
+    report=out/'REPORT.txt';report.write_text('\n'.join(lines),encoding='utf-8')
+    print('REPORT: '+str(report),flush=True)
+    try:
+        import os
+        os.startfile(str(report))
+    except Exception:pass

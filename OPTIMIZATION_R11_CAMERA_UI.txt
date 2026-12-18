@@ -1,0 +1,1 @@
+R11 was the previous camera/logger patch. See OPTIMIZATION_R12_FINAL_REQUEST.txt and PROJECT_STATUS.txt for the current R12 behavior. R12 shows measured FPS in the dashboard and hides the internal governor setpoint.

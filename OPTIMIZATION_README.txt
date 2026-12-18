@@ -1,0 +1,9 @@
+THIRD EYE — PERFORMANCE UPDATE
+
+Based on Third-Eye-Driver-Monitor-R2. Close all old dashboard/camera windows. Extract to a NEW folder, run SETUP_WINDOWS.cmd once with internet, then SETUP_GPU_OPTIONAL.cmd on a compatible NVIDIA GPU, then RUN_WEBSITE.cmd. Setup may take time. After setup, monitoring works offline.
+
+What changed: Face inference remains on every processed frame. Hand, body and phone/food detection run in one separate bounded worker with no backlog; results expire based on the time their source frame was sampled. Earbud and driver-behaviour YOLO inference use the existing CUDA selection when available; MediaPipe remains on CPU. The FPS reading is measured from processed frames over a rolling five seconds. Face analysis time now measures face model inference rather than a mixture of other models. The Diagnostics panel shows camera, face, full-loop and phone-model times. A numeric performance CSV is created in performance/ every 5 seconds; it contains no video or face images.
+
+Important: Extra detections run at lower frequency than face processing and may be delayed or missed, especially brief phone/hand actions. Stale secondary detections are cleared, not treated as current. No model was trained and no accuracy improvement was validated. Performance depends on hardware, lighting and camera. >=20 FPS and the Day 1 requirements are targets, not verified outcomes. This prototype is not a certified safety system; test while stationary. SOS can send real SMS/calls if explicitly enabled and paired; verify permissions, recipient and behavior on the actual phone.
+
+TEST: Start, wait 60 seconds for warm-up, use representative normal/night lighting and phone, earbud, head-turn, yawn and eye-closure tests, then stop. Share the newest performance/*.csv and dashboard FPS/latency values for bottleneck analysis. Compare detection accuracy against labeled recordings separately.

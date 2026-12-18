@@ -1,0 +1,1 @@
+R10 alarm notes are superseded by R12. Current alarm behavior is documented in OPTIMIZATION_R12_FINAL_REQUEST.txt and relay-android-source/README.md.

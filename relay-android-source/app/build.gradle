@@ -1,0 +1,8 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'com.vishnu.safedrive'
+ compileSdk 35
+ defaultConfig { applicationId 'com.vishnu.safedrive'; minSdk 26; targetSdk 35; versionCode 16; versionName '16.0-third-eye' }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { testImplementation 'junit:junit:4.13.2' }

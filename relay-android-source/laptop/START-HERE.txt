@@ -1,0 +1,21 @@
+R14 update: opt-in emergency calls are requested for chest (10s) or forward slump (5s). Ordinary alerts use SMS batches; location is included when available. Updated Android source only; no new APK compiled here.
+
+THIRD EYE RELAY — QUICK SETUP (R12 SOURCE)
+
+PHONE
+1. Build/install the updated app from app/build/outputs/apk/debug/app-debug.apk after Android Studio/Gradle sync. This source archive does not include a new APK.
+2. Open THIRD EYE Relay → Pair laptop → allow Bluetooth/Nearby devices, SMS and notifications. Allow Location for map links.
+3. Pair the phone from Windows Bluetooth settings and confirm the pairing code.
+4. In the app: Refresh → select the laptop → enter emergency contacts (+91 numbers, one per line; first is primary).
+5. Enable Auto-call only if you explicitly want the app to call the first contact after a confirmed 5-second slump or 10-second chest gesture event. Grant CALL_PHONE permission.
+6. Save settings → Start relay. Choose a default SMS SIM.
+
+LAPTOP
+1. Keep the phone relay running.
+2. Windows → More Bluetooth settings → COM Ports → Add → Outgoing. Select THIRD EYE Relay / Serial Port service. Note COM number.
+3. Use the R12 desktop project's Relay App Connection dialog and connect the outgoing COM port.
+4. Enable automatic chest/slump SMS/call only after checking the phone contacts and auto-call setting. Enable warning/critical owner SMS separately if required.
+5. Test while stationary with consenting contacts.
+
+WHATSAPP
+Received consent-gated snapshots appear in the phone gallery. Tap a photo → Share via WhatsApp. The owner must select the recipient and tap Send. This is not silent automatic WhatsApp delivery.

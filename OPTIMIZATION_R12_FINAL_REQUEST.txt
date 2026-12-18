@@ -1,0 +1,28 @@
+HISTORICAL NOTES — R15 supersedes previous relay behavior. See R15_CHANGES.txt.
+
+THIRD EYE R12 — requested final behavior update
+
+DASHBOARD
+- FACE ANALYSIS shows measured camera processing FPS (d.fps), not a governor target or synthetic value.
+- FACE LATENCY remains measured inference latency. Internal adaptive governor still manages processing quality but is not shown as the FPS reading.
+- Monitoring pulse graph is driven by the estimated fatigue score: score <35 stays flat; elevated scores produce red spikes whose height scales with the score. It is not an ECG/heart-rate sensor.
+- Blink count is a per-session minute bucket and resets at each elapsed minute; the separate rolling 60-second slow-blink analysis remains internal.
+
+ALERTS
+- Eye closure threshold defaults to 2.0 seconds; shorter closures do not trigger the long-eye-closure alert. UI wording is “Long time eye closing”.
+- Completed yawn and >2-second eye closure display TAKE A REST for 3 seconds and sound a short beep at roughly 1-second intervals for up to 3 seconds.
+- Dual earbuds beep every 3 seconds while active. Smartphone usage is critical and repeats a short beep while active.
+- A single raised hand generates a warning; both raised hands remain critical. One hand away from the configured wheel region remains a warning.
+- Seat-belt detection remains visible; its sound toggle defaults off but can be enabled.
+- Estimated fatigue score: <35 normal/no fatigue alert; 35–64 advisory; 65–84 warning; >=85 critical. These are project heuristics, not a medical diagnosis.
+- Rest and long-eye-closure popup text explains the reason and safe-rest action.
+
+EMERGENCY ESCALATION
+- A sustained forward-slump estimate starts a 5-second recovery window. If visible posture recovery occurs, the timer resets. If it remains active for 5 seconds and the laptop emergency relay is armed, the laptop sends an emergency SMS packet with call=true and an optional consent-gated snapshot.
+- Android relay app must have SMS, location, Bluetooth and (if auto-call enabled) CALL_PHONE permissions. It appends the most recent available GPS fix as a Google Maps link to SMS.
+- Auto-call is separately opt-in in the Android app and calls the first saved contact only for a confirmed 5-second slump packet. Android/OEM/carrier behavior must be verified on-device.
+- Transferred snapshot appears in the Android gallery. “Share via WhatsApp” opens WhatsApp with the image and alert/location text; the user must confirm and tap Send. Personal WhatsApp does not permit silent automatic image sending from a normal app; unattended sending requires WhatsApp Business Platform credentials and policy-compliant setup.
+
+TESTING LIMITS
+- Actual camera FPS, sound level, GPS fix, SMS carrier result, automatic call behavior, Bluetooth photo transfer and WhatsApp share need physical Windows/Android testing. No benchmark can guarantee 20 FPS on every camera/GPU.
+- Do not test automatic calls/SMS with real contacts until the owner has explicitly enabled the features and confirmed the numbers. Test while stationary.

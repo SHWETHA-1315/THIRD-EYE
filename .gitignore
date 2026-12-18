@@ -1,0 +1,32 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+# Local driver records, credentials and logs
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.log
+.env
+.env.*
+local.properties
+*.key
+*.pem
+*.jks
+*.keystore
+# Generated build products, model weights and archives
+.gradle/
+**/build/
+dist/
+*.apk
+*.aab
+*.zip
+models/*
+!models/MODEL_MANIFEST.json
+# IDE files
+.idea/
+.vscode/

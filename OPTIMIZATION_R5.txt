@@ -1,0 +1,58 @@
+THIRD EYE R5 - pipeline optimizations
+
+User-supplied R3 baseline (not an R5 result): 8.16 FPS mean,
+72.26 ms face inference, 114.59 ms loop, 321.82 ms background objects.
+That environment had CPU-only PyTorch. R4/R5 target-hardware performance
+and labelled detection accuracy have not yet been measured here.
+
+New R5 changes:
+1. Single camera reader continuously drains frames into a single latest slot,
+   including during model startup. Processing consumes only new frame sequences.
+   Old frames are replaced, never queued. The reader alone releases the camera.
+   CAP_PROP_BUFFERSIZE=1 is requested; unsupported backends can ignore it.
+2. Detection timers use acquired-frame timestamps. Frame age, camera read time,
+   persistence time and discarded capture count are exposed. Frame age is measured
+   from OpenCV read completion, NOT physical sensor-to-display latency.
+3. Reuse grayscale image for lighting and blur. Replace repeated tiny NumPy
+   allocations in landmark distance calculations with mathematically equivalent
+   scalar hypot operations; keep dimensions, weights and blendshapes unchanged.
+4. Enable the existing verified SafeDrive model's optional phone class in the same
+   YOLO call. Phone conf >=0.45, existing smoking/seatbelt conf >=0.5 unchanged.
+   EfficientDet phone/food/drink detection remains as complementary coverage.
+   This is not a claim of improved accuracy without labelled validation.
+5. Face identity status reads return a cached, explicitly busy result while its
+   background inference holds a lock; the camera/status loop no longer waits for
+   identification inference. Disabling identity immediately hides cached names.
+6. Move minute/blackbox writes out of the main monitor state lock; report database
+   reads also happen before that lock. Record every existing event; no logs dropped.
+7. Preview transport can refresh up to 25 Hz (previous hard limit: 10 Hz). Frame
+   ETags skip duplicate JPEG downloads. This does NOT inflate processing FPS.
+   Identical event lists no longer rebuild the DOM on every status poll.
+8. YOLO worker wall times and selected devices are exposed in runtime diagnostics.
+   Existing bounded scheduling, fresh-result expiry and R4 thread controls remain.
+
+R4 improvements retained: bounded CPU pools, explicit CUDA setup/check,
+independent auxiliary job publication, observed-time calibration with short-blink
+pause, and explicit calibration rejection reasons. No detector is disabled.
+
+Validation: 100 Python unit tests, 38 JavaScript regression checks. All inline JS
+syntax checked, Python compiled. CSS/fonts/static assets remain identical to R4;
+HTML changes only affect preview transport and event updates. These are software
+checks with mocks, not physical webcam/model/CUDA accuracy validation.
+No 20+ FPS guarantee. MediaPipe face inference still uses its existing CPU backend.
+Maximising utilisation is not the objective; throughput and fresh detections are.
+
+Apply-ThirdEye-R5.ps1 updates an inspected R3 or R4 tree in place with source hash
+checks and backups, installs missing dependencies, verifies/repairs CUDA PyTorch
+on NVIDIA systems, runs targeted regressions and a 90-second benchmark. It stops
+only Python web_app.py processes whose command lines contain that project path.
+Existing registered faces, user records, models and alarm preferences are retained.
+Emergency SMS, identity consent and SOS arming remain opt-in.
+
+benchmark_r5.py saves raw status, a report and server log under performance/r5-*.
+It separates calibration samples from monitoring samples. Mean/P95 stage times
+are based on periodic observations, not a complete per-frame latency distribution.
+
+The benchmark first runs a short separate real-camera face-only profile. It saves
+isolated-face.log to help distinguish intrinsic face-model cost from background
+contention. Frame-matched detection accuracy still requires labelled test data.

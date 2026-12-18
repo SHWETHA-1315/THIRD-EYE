@@ -1,0 +1,32 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const html=fs.readFileSync(__dirname+'/static/index.html','utf8');
+assert(!html.includes('data-buzzer="REST_BREAK"'));
+assert(html.includes('osc.frequency.setValueAtTime(1800,at)'));
+assert(html.includes('.42*volume'));
+assert(html.includes('chest 10s only'));
+const nodes=new Map();const element=id=>{if(!nodes.has(id))nodes.set(id,{checked:true,value:id==='volume'?'70':'',style:{},textContent:'',hidden:false});return nodes.get(id)};
+let now=0;const c={document:{getElementById:element},performance:{now:()=>now},setInterval(){},fetch:()=>new Promise(()=>{}),played:[]};
+vm.createContext(c);vm.runInContext(html.split('<script>')[1].split('</script>')[0],c);
+vm.runInContext("sound=true;audio={state:'running'};playPattern=()=>{played.push(alarmKey);return true}",c);
+const alert=(code,severity='WARNING',priority=80)=>({code,severity,priority,message:code});
+const phone=alert('PHONE_USE','CRITICAL',150),ears=alert('BOTH_EARBUDS'),slump=alert('SLUMP','CRITICAL',140),rest=alert('REST_BREAK','ADVISORY',45),yawn=alert('YAWN','ADVISORY',70);
+function step(time,alerts,running=true,stale=false){now=time;c.data={running,stage:'NORMAL',active_alerts:alerts};c.stale=stale;vm.runInContext('playSelectedAlert(data,stale)',c)}
+step(0,[rest]);assert.deepEqual(c.played,[]);
+step(100,[phone,ears]);step(600,[phone,ears]);step(1100,[phone,ears]);assert.deepEqual(c.played,['PHONE_USE','PHONE_USE']);
+step(1200,[slump,phone]);assert.equal(c.played.at(-1),'SLUMP');
+for(let t=2200;t<=5200;t+=1000)step(t,[slump,phone]);assert.equal(c.played.filter(k=>k==='SLUMP').length,5);
+step(6200,[slump,phone]);step(6700,[slump,phone]);assert.equal(c.played.at(-1),'PHONE_USE');
+step(7000,[],false);step(8000,[yawn]);step(9000,[yawn]);step(10000,[yawn]);step(11000,[yawn]);step(12000,[yawn]);assert.equal(c.played.filter(k=>k==='YAWN').length,3);
+step(12500,[]);step(13000,[yawn]);assert.equal(c.played.filter(k=>k==='YAWN').length,4);
+step(14000,[yawn],true,true);assert.equal(c.played.filter(k=>k==='YAWN').length,4);
+step(15000,[]);const smoke=alert('SMOKING','WARNING',65);
+step(16000,[smoke]);step(17000,[smoke]);step(18999,[smoke]);step(19000,[smoke]);
+assert.equal(c.played.filter(k=>k==='SMOKING').length,2);
+step(20000,[]);step(22000,[]);assert.equal(c.played.filter(k=>k==='SMOKING').length,2);
+assert.equal(vm.runInContext("alarmRule('SMOKING','WARNING')[0]",c),3000);
+assert(html.includes('SMOKE REMINDER'));
+// Verify the actual tone function refuses a second oscillator before the first finishes.
+const src=html.split('function playPattern(){')[1].split('function playSelectedAlert')[0];vm.runInContext('function playPattern(){'+src,c);
+vm.runInContext(`audio={state:'running',currentTime:0,destination:{},createOscillator(){return {frequency:{setValueAtTime(){}},connect(){},start(){},stop(){}}},createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){}},connect(){}}}};sounding.clear()`,c);
+assert.equal(vm.runInContext('playPattern()',c),true);assert.equal(vm.runInContext('playPattern()',c),false);assert.equal(vm.runInContext('sounding.size',c),1);
+console.log('Unified alarm: reminder excluded, priority, slump, duration, rearm, stale-stop and single oscillator checks passed');

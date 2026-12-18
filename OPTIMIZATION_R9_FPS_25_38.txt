@@ -1,0 +1,28 @@
+THIRD EYE R9 — MAIN ANALYSIS FPS GOVERNOR
+=========================================
+Previous R9 target: 25–38 measured face-analysis iterations per second. R10 changes the governor floor to 20 FPS to match the judging minimum; the displayed value remains the measured rate.
+
+Changes:
+- Requests 38 FPS from supported cameras; the actual camera rate is measured.
+- Caps the main processing loop at 38 FPS when a faster camera is available.
+- Adds adaptive face-analysis input widths: 640 -> 480 -> 416 pixels when
+  measured FPS remains below 25 for a sustained interval.
+- Keeps the original camera frame for normalized-coordinate geometry and
+  secondary detections; face measurements continue to use the same thresholds.
+- Reduces preview JPEG size/quality under sustained load.
+- Reduces optional earbud, behaviour and secondary detector sampling cadence
+  under sustained load, while retaining explicit freshness expiry.
+- Gradually restores full detail only after FPS recovers and stays >=29 FPS.
+- Adds a live status: IN TARGET / AUTO OPTIMIZING / BELOW TARGET.
+- The FPS display is never clamped or fabricated. If it remains below 25 at
+  the lowest profile, the UI reports a hardware/camera limit honestly.
+
+Important:
+A software setting cannot guarantee a 25 FPS minimum if the camera itself,
+CPU, thermal throttling, background load, or model inference cannot sustain it.
+The governor tries to recover FPS without changing detection thresholds or
+claiming an unmeasured rate. Validate with the actual laptop and camera.
+
+Target constants are in fps_governor.py:
+MIN_TARGET_FPS = 25.0
+MAX_TARGET_FPS = 38.0

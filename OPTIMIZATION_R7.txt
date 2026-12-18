@@ -1,0 +1,11 @@
+THIRD EYE R7 — bounded preview pipeline
+- JPEG encoding is now asynchronous, with one active and one latest pending image. Older pending preview frames are overwritten, not queued. Monitoring does not wait for JPEG encoding.
+- Separate preview timestamp and monitoring timestamp; duplicate JPEG ETags and stale preview handling remain accurate.
+- Shared-memory auxiliary process avoids a redundant RGB copy; regular thread executor still copies frames.
+- YOLO behavior detection transfers box tensors to CPU once rather than synchronizing the GPU for each individual scalar.
+- Browser preview polling pauses in hidden tabs. Foreground refresh remains 25 Hz.
+- Existing R6 camera thread, CPU isolation, auxiliary model freshness limits, CUDA auto-selection and nonblocking Bluetooth send are retained. No weights or alert thresholds changed.
+- Optional RUN_R7_FP16.cmd enables YOLO half precision on CUDA only. Normal RUN_WEBSITE.cmd uses default FP32. Validate detections before relying on FP16. MediaPipe face model remains CPU. TensorRT not implemented or benchmarked.
+- STRESS_TEST_R7.cmd runs real camera sampling and three concurrent preview HTTP clients. This measures HTTP load, not maximum GPU/CPU stress or detection accuracy. Close other monitoring sessions first. Results under performance/r7-*.
+- Validation: 107 Python tests and 38 JavaScript checks passed in the build environment. No Windows webcam, physical Bluetooth, CUDA or driver safety accuracy test was performed. FPS and latency improvement not yet measured on target hardware. This remains a prototype, not a certified safety system.
+- Extract into a fresh directory; do not overwrite previous project or personal records. For an existing compatible R6 environment, use its Python executable to run the new web_app.py if preferred.
