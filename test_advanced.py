@@ -9,7 +9,7 @@ C=dict(gaze=.5,eye_rub=False,torso=[0,-.5,1],eating=False,smoking=None,seatbelt=
 class AdvancedTest(unittest.TestCase):
     def setUp(self):self.a=Advanced();self.s=Signals(face_valid=True)
     def frame(self,t,d=None,c=None,brightness=90,blur=100,custom=False):return self.a.update(t,d or sample(),c or C,brightness,blur,self.s,custom)
-    def test_scope(self):self.assertEqual(sum(map(len,FEATURES.values())),30)
+    def test_scope(self):self.assertEqual(sum(map(len,FEATURES.values())),31)
     def test_blink_and_gap(self):
         self.frame(0);self.frame(.1,sample(ear=.1));self.frame(.2,sample(ear=.1));r,_=self.frame(.4);self.assertEqual(r['blink_frequency_60s'],1);self.assertEqual(r['last_blink_ms'],300)
         self.frame(.5,sample(ear=.1));r,_=self.frame(2);self.assertEqual(r['blink_frequency_60s'],1)

@@ -73,7 +73,7 @@ class WebTests(unittest.TestCase):
         self.assertNotIn('d.fps_governor_target||38',console_js)
         self.assertIn('/static/console.css',body)
         self.assertNotIn('/static/figma_exact.js',body)
-        self.assertEqual(body.count('data-buzzer='),31)
+        self.assertEqual(body.count('data-buzzer='),32)
         for asset in ('console.css','console.js'):
             with urlopen(self.base+'/static/'+asset) as r:self.assertGreater(len(r.read()),100)
         with urlopen(self.base+'/api/model-status') as r: status=json.load(r)

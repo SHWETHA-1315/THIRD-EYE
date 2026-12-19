@@ -106,6 +106,8 @@
           <div class="live-reading-row"><span>Earbud</span><strong id="earbudStatus" role="status">Start monitoring to check</strong></div>
           <div class="live-reading-row"><span>Eyes</span><strong id="liveEyes">Unknown</strong></div>
           <div class="live-reading-row"><span>Smartphone</span><strong id="livePhone">Unknown</strong></div>
+          <div class="live-reading-row"><span>Visible smoke</span><strong id="liveSmoke">Unknown</strong></div>
+          <div class="live-reading-row"><span>Fire / flames</span><strong id="liveFire">Unknown</strong></div>
           <div class="live-reading-row"><span>Blinks this minute</span><strong id="liveBlinkRate">—</strong></div>
           <div class="live-reading-row"><span>Yawning rate</span><strong id="liveYawnRate">— / min</strong></div>
         </div>
@@ -223,6 +225,7 @@
 <label class="switch-row"><span class="switch-label">Possible eating</span><span class="switch-control"><input checked data-buzzer="EATING" id="buzzer-EATING" type="checkbox" aria-label="Alert sound for Possible eating"><span class="switch-track" aria-hidden="true"></span></span></label>
 <label class="switch-row"><span class="switch-label">Possible drinking</span><span class="switch-control"><input checked data-buzzer="DRINKING" id="buzzer-DRINKING" type="checkbox" aria-label="Alert sound for Possible drinking"><span class="switch-track" aria-hidden="true"></span></span></label>
 <label class="switch-row"><span class="switch-label">Smoking / visible smoke</span><span class="switch-control"><input checked data-buzzer="SMOKING" id="buzzer-SMOKING" type="checkbox" aria-label="Alert sound for Smoking / visible smoke"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Fire / flames</span><span class="switch-control"><input checked data-buzzer="FIRE_HAZARD" id="buzzer-FIRE_HAZARD" type="checkbox" aria-label="Alert sound for Fire / flames"><span class="switch-track" aria-hidden="true"></span></span></label>
 <label class="switch-row" title="Detection remains visible; sound is off by default and can be enabled manually."><span class="switch-label">Seat belt detection (sound off by default)</span><span class="switch-control"><input data-default-off="true" data-buzzer="SEATBELT" id="buzzer-SEATBELT" type="checkbox" aria-label="Alert sound for Seat belt detection"><span class="switch-track" aria-hidden="true"></span></span></label>
 </section>
           </div>
@@ -268,12 +271,12 @@
 
     <section class="section monitoring-section" id="features">
       <div class="sectiontitle">
-        <div><span class="eyebrow">MONITORING / 30 FEATURES</span><h2>All driver detections</h2><p>All available detectors run automatically. Missing or unreliable inputs remain unknown.</p></div>
+        <div><span class="eyebrow">MONITORING / 31 FEATURES</span><h2>All driver detections</h2><p>All available detectors run automatically. Missing or unreliable inputs remain unknown.</p></div>
         <span class="pill" id="modelBadge">SafeDrive: checking</span>
       </div>
       <div class="feature-grid" id="featureGrid"></div>
       <div class="modelstrip">
-        <div><b>SafeDrive model status</b><p id="modelDetail">Checking local model status…</p><small>Cigarette and seat belt detection require verified weights. Visible smoke uses an experimental visual haze cue.</small></div>
+        <div><b>SafeDrive model status</b><p id="modelDetail">Checking local model status…</p><small>Cigarette and seat belt use separate weights. Fire and smoke use a full-frame visual model when installed, with limited fallback otherwise.</small></div>
         <div><button id="modelRefresh" type="button">Refresh model status</button><a class="buttonlink" href="/api/version" rel="noopener" target="_blank">Build information</a></div>
       </div>
     </section>
@@ -389,8 +392,8 @@ function visibleAlerts(d,stale){
 }
 function showActions(d,stale){
  const valid=d.running&&!stale&&!d.calibrating&&['NORMAL','ADVISORY','WARNING','CRITICAL','EMERGENCY_DEMO'].includes(d.stage),alerts=visibleAlerts(d,stale),box=$('actionPopup');
- const emergency=valid&&d.stage==='EMERGENCY_DEMO';let a=alerts[0];let key=a?buzzerKey(a):'';let restCue=key==='YAWN'||key==='EYES_CLOSED';if(restCue){if(restPopupKey!==key){restPopupKey=key;restPopupUntil=performance.now()+3000;}if(performance.now()>restPopupUntil){a=null;}}else{restPopupKey=null;restPopupUntil=0;}box.hidden=(!a&&!emergency);
- if(!box.hidden){const titleKey=a?buzzerKey(a):'';$('popupTitle').textContent=emergency?'Urgent driver alert':titleKey==='YAWN'||titleKey==='EYES_CLOSED'?'TAKE A REST':titleKey==='SMOKING'?'SMOKE REMINDER':a.code==='PHONE_USE'&&a.object_only?'SMARTPHONE · CRITICAL':a.code==='HANDS_RAISED'?'Both hands raised':a.code==='ONE_HAND_RAISED'?'One hand raised':a.code==='CHEST'?'Hand near chest':a.severity==='CRITICAL'?'Critical warning':a.severity==='ADVISORY'?'Advisory':'Warning active';$('popupMessage').textContent=emergency?friendlyMessage(d.message):titleKey==='YAWN'?'Yawning detected. Take a safe rest break when possible.':titleKey==='EYES_CLOSED'?'Eyes have remained closed for more than 2 seconds. Open your eyes and stop safely if needed.':a.message;box.className=emergency||a?.severity==='CRITICAL'?'urgent':''}
+ const fire=alerts.find(x=>x.code==='FIRE_HAZARD');const emergency=valid&&d.stage==='EMERGENCY_DEMO'&&!fire;let a=fire||alerts[0];let key=a?buzzerKey(a):'';let restCue=key==='YAWN'||key==='EYES_CLOSED';if(restCue){if(restPopupKey!==key){restPopupKey=key;restPopupUntil=performance.now()+3000;}if(performance.now()>restPopupUntil){a=null;}}else{restPopupKey=null;restPopupUntil=0;}box.hidden=(!a&&!emergency);
+ if(!box.hidden){const titleKey=a?buzzerKey(a):'';$('popupTitle').textContent=emergency?'Urgent driver alert':titleKey==='YAWN'||titleKey==='EYES_CLOSED'?'TAKE A REST':titleKey==='FIRE_HAZARD'?'FIRE WARNING':titleKey==='SMOKING'?'SMOKE REMINDER':a.code==='PHONE_USE'&&a.object_only?'SMARTPHONE · CRITICAL':a.code==='HANDS_RAISED'?'Both hands raised':a.code==='ONE_HAND_RAISED'?'One hand raised':a.code==='CHEST'?'Hand near chest':a.severity==='CRITICAL'?'Critical warning':a.severity==='ADVISORY'?'Advisory':'Warning active';$('popupMessage').textContent=emergency?friendlyMessage(d.message):titleKey==='YAWN'?'Yawning detected. Take a safe rest break when possible.':titleKey==='EYES_CLOSED'?'Eyes have remained closed for more than 2 seconds. Open your eyes and stop safely if needed.':a.message;box.className=emergency||a?.severity==='CRITICAL'?'urgent':''}
  const extra=alerts.slice(1).map(alert=>alert.message);
  setText('popupExtras',extra.join('\n'));
  setText('alertAnnouncement',!box.hidden?[$('popupTitle').textContent,$('popupMessage').textContent,...extra].join('. '):'');
@@ -401,7 +404,7 @@ function showActions(d,stale){
  const sig=valid?d.signals:null;
  $('handsState').textContent=sig?'Hands visible: '+sig.hands_visible+' / 2':'Hand tracking waiting';
  const counts=d.counts_60s||{};
- $('actionCounts').textContent=valid?'Last 60 seconds · Blinks: '+(counts.Blink??0)+Object.entries(counts).filter(([key])=>key!=='Blink').map(([key,count])=>' · '+key+': '+count).join(''):'';
+ $('actionCounts').textContent=(valid||alerts.some(x=>x.code==='SMOKING'||x.code==='FIRE_HAZARD'))?'Last 60 seconds · Blinks: '+(counts.Blink??0)+Object.entries(counts).filter(([key])=>key!=='Blink').map(([key,count])=>' · '+key+': '+count).join(''):'';
  $('objectState').textContent=valid?d.object_detection||'Object readings unavailable':'Phone and bottle detection waiting';
  setText('earbudStatus',stale?'Camera feed delayed':d.running?d.earbud_status||'Starting detector':'Start monitoring to check');
  $('faceMessage').textContent=!d.running?'Camera is off.':stale?'Camera frames delayed. Face visibility unknown.':d.face_quality==='TRACKED'?'Face is visible.':friendlyMessage(d.face_quality||'Waiting for a clear face.');
@@ -519,7 +522,7 @@ function initBuzzerControls(){
 let alarmKey=null,alarmStarted=0,alarmLast=-Infinity;
 const completedAlarmWindows=new Set();
 function alarmRule(key,severity){
- const rules={SLUMP:[1000,5000],YAWN:[1000,3000],EYES_CLOSED:[1000,3000],BOTH_EARBUDS:[3000,Infinity],SMOKING:[3000,Infinity],PHONE_USE:[1000,Infinity],PHONE_CALL:[1000,Infinity],ONE_HAND_AWAY:[1500,Infinity],ONE_HAND_RAISED:[1500,Infinity],BOTH_HANDS_AWAY:[1000,Infinity],HANDS_RAISED:[1000,Infinity],CHEST:[1000,Infinity]};
+ const rules={SLUMP:[1000,5000],YAWN:[1000,3000],EYES_CLOSED:[1000,3000],BOTH_EARBUDS:[3000,Infinity],SMOKING:[3000,Infinity],FIRE_HAZARD:[1000,Infinity],PHONE_USE:[1000,Infinity],PHONE_CALL:[1000,Infinity],ONE_HAND_AWAY:[1500,Infinity],ONE_HAND_RAISED:[1500,Infinity],BOTH_HANDS_AWAY:[1000,Infinity],HANDS_RAISED:[1000,Infinity],CHEST:[1000,Infinity]};
  return rules[key]||[severity==='CRITICAL'?1000:2200,Infinity];
 }
 function playPattern(){
@@ -540,7 +543,7 @@ function playSelectedAlert(d,stale){
  if(alarmKey!==null&&!activeKeys.has(alarmKey)){cancelTones();alarmKey=null;}
  const now=performance.now();
  // Select only the highest-priority active episode. Never alternate competing alarms between beeps.
- const ordered=eligible.filter(a=>!completedAlarmWindows.has(buzzerKey(a))).sort((a,b)=>Number(buzzerKey(b)==='SLUMP')-Number(buzzerKey(a)==='SLUMP')||Number(buzzerKey(b)==='CHEST'&&b.severity==='CRITICAL')-Number(buzzerKey(a)==='CHEST'&&a.severity==='CRITICAL')||(rank[b.severity]||0)-(rank[a.severity]||0)||(b.priority||0)-(a.priority||0));
+ const ordered=eligible.filter(a=>!completedAlarmWindows.has(buzzerKey(a))).sort((a,b)=>Number(buzzerKey(b)==='FIRE_HAZARD')-Number(buzzerKey(a)==='FIRE_HAZARD')||Number(buzzerKey(b)==='SLUMP')-Number(buzzerKey(a)==='SLUMP')||Number(buzzerKey(b)==='CHEST'&&b.severity==='CRITICAL')-Number(buzzerKey(a)==='CHEST'&&a.severity==='CRITICAL')||(rank[b.severity]||0)-(rank[a.severity]||0)||(b.priority||0)-(a.priority||0));
  const selected=ordered[0];
  if(!selected){if(alarmKey!==null)cancelTones();alarmKey=null;return;}
  const key=buzzerKey(selected),[interval,windowMs]=alarmRule(key,selected.severity);
@@ -687,6 +690,11 @@ updateHeaderClock();setInterval(updateHeaderClock,1000);
         const phoneReady = String(d.object_detection || '').startsWith('Ready');
         const phoneDetected = objects.some(item => item && item.label === 'cell phone') || (d.active_alerts || []).some(item => item.code === 'PHONE_USE');
         text('livePhone', !d.running || stale || !phoneReady ? 'Unknown' : phoneDetected ? 'Detected' : 'Not detected');
+        const scene=d.scene_hazards;
+        const sceneText=(key)=>!d.running||stale||!scene||scene[key]==null?'Unknown':scene[key]?(scene.source==='AI'?'Possible '+key:'Visual cue detected'):scene.source==='AI'?'Not detected':'No cue (fallback)';
+        text('liveSmoke',sceneText('smoke'));
+        text('liveFire',sceneText('fire'));
+
         text('liveEarbud', !d.running || stale ? 'Unknown' : d.earbud_status || 'Checking');
         const blink = tracked ? (d.advanced?.blink_frequency_60s ?? d.blink_frequency_60s ?? d.counts_60s?.Blink) : null;
         const yawns = tracked ? (d.advanced?.yawns_60s ?? d.yawns_60s) : null;

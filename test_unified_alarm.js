@@ -25,6 +25,11 @@ assert.equal(c.played.filter(k=>k==='SMOKING').length,2);
 step(20000,[]);step(22000,[]);assert.equal(c.played.filter(k=>k==='SMOKING').length,2);
 assert.equal(vm.runInContext("alarmRule('SMOKING','WARNING')[0]",c),3000);
 assert(html.includes('SMOKE REMINDER'));
+const fire={...alert('FIRE_HAZARD','CRITICAL',190),object_only:true};
+step(23000,[fire,slump,smoke]);step(24000,[fire,slump,smoke]);
+assert.equal(c.played.filter(k=>k==='FIRE_HAZARD').length,2);
+step(25000,[]);step(26000,[]);
+assert.equal(c.played.filter(k=>k==='FIRE_HAZARD').length,2);
 // Verify the actual tone function refuses a second oscillator before the first finishes.
 const src=html.split('function playPattern(){')[1].split('function playSelectedAlert')[0];vm.runInContext('function playPattern(){'+src,c);
 vm.runInContext(`audio={state:'running',currentTime:0,destination:{},createOscillator(){return {frequency:{setValueAtTime(){}},connect(){},start(){},stop(){}}},createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){}},connect(){}}}};sounding.clear()`,c);

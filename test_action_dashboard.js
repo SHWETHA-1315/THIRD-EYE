@@ -34,4 +34,8 @@ count++;
 run({running:true,stage:'ADVISORY',face_quality:'TRACKED',active_alerts:[{code:'FACE_ADVISORY',severity:'ADVISORY',message:'Sustained mouth opening / possible yawn'}]});
 assert.equal(nodes.popupTitle.textContent,'TAKE A REST');assert.equal(nodes.actionPopup.hidden,false);count++;
 now=4100;run({running:true,stage:'ADVISORY',face_quality:'TRACKED',active_alerts:[{code:'FACE_ADVISORY',severity:'ADVISORY',message:'Sustained mouth opening / possible yawn'}]});assert.equal(nodes.actionPopup.hidden,true);count++;
+run({running:true,stage:'UNAVAILABLE',active_alerts:[{code:'SMOKING',severity:'WARNING',object_only:true,message:'Possible smoke'}]});
+assert.equal(nodes.popupTitle.textContent,'SMOKE REMINDER');assert.equal(nodes.actionPopup.hidden,false);count++;
+run({running:true,stage:'CALIBRATING',calibrating:true,active_alerts:[{code:'FIRE_HAZARD',severity:'CRITICAL',object_only:true,message:'Possible fire'}]});
+assert.equal(nodes.popupTitle.textContent,'FIRE WARNING');assert.equal(nodes.actionPopup.hidden,false);count++;
 console.log(count+' popup, status, region-coordinate and sound scheduling checks passed');

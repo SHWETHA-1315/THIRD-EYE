@@ -8,7 +8,8 @@ import numpy as np
 
 
 class SmokeVisual:
-    def __init__(self):
+    def __init__(self, full_frame=False):
+        self.full_frame=full_frame
         self.reset()
 
     def reset(self):
@@ -25,7 +26,7 @@ class SmokeVisual:
         return array.reshape(9, 8, 12, 8).transpose(0, 2, 1, 3).reshape(9, 12, 64)
 
     def update(self, seconds, frame, landmarks):
-        if not landmarks or frame is None or frame.ndim != 3:
+        if (not landmarks and not self.full_frame) or frame is None or frame.ndim != 3:
             self.reset()
             return None
         if self.last is not None and seconds - self.last < .19:
@@ -33,7 +34,7 @@ class SmokeVisual:
         if self.last is not None and seconds - self.last > 1:
             self.reset()
         self.last = seconds
-        pts = np.asarray([(p.x, p.y) for p in landmarks], dtype=np.float32)
+        pts = np.asarray([(0.05,.05),(.95,.95)] if self.full_frame else [(p.x, p.y) for p in landmarks], dtype=np.float32)
         if not np.isfinite(pts).all():
             self.reset()
             return None

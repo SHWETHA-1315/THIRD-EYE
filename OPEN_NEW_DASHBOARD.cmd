@@ -9,6 +9,31 @@ if not exist ".venv\Scripts\python.exe" (
  call SETUP_WINDOWS.cmd
  if errorlevel 1 exit /b 1
 )
+rem Repair the original clone's missing core models before opening the dashboard.
+if not exist "models\face_landmarker.task" goto coremodels
+if not exist "models\hand_landmarker.task" goto coremodels
+if not exist "models\pose_landmarker_lite.task" goto coremodels
+if not exist "models\efficientdet_lite0.tflite" goto coremodels
+goto firemodel
+:coremodels
+.venv\Scripts\python.exe setup_model.py
+if errorlevel 1 (
+ echo Required camera models could not be downloaded. Check internet or copy models from the R17 ZIP.
+ pause
+ exit /b 1
+)
+:firemodel
+rem First-time optional fire/smoke setup. No network use by camera inference.
+if not exist "models\fire-smoke-yolov8n.onnx" (
+ call SETUP_FIRE_SMOKE.cmd
+ if errorlevel 1 echo Fire/smoke AI not installed; limited visual fallback only.
+) else (
+ .venv\Scripts\python.exe -c "import onnxruntime"
+ if errorlevel 1 (
+  call SETUP_FIRE_SMOKE.cmd
+  if errorlevel 1 echo Fire/smoke AI not installed; limited visual fallback only.
+ )
+)
 .venv\Scripts\python.exe web_app.py --port 0
 if errorlevel 1 (
  echo Dashboard could not start. Read the error above.

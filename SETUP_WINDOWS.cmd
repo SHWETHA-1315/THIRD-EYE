@@ -11,7 +11,12 @@ if errorlevel 1 goto fail
 if errorlevel 1 goto fail
 .venv\Scripts\python.exe -m pip install cv2-enumerate-cameras==1.3.3
 if errorlevel 1 echo Optional camera-name detection unavailable. Manual camera indices still work.
-echo Dependencies installed. Models are bundled. Run RUN_WEBSITE.cmd.
+echo Checking required camera models...
+.venv\Scripts\python.exe setup_model.py
+if errorlevel 1 goto fail
+call SETUP_FIRE_SMOKE.cmd
+if errorlevel 1 echo Optional fire/smoke AI unavailable. Dashboard uses limited fallback.
+echo Dependencies installed. Run OPEN_NEW_DASHBOARD.cmd.
 pause
 exit /b 0
 :fail

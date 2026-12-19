@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from engine import Engine
 from risk import Risk
 from advanced import Advanced, BlackBox, landmarks_cues, FEATURES, ALERTS
-from smoke_visual import SmokeVisual
+from fire_smoke_model import SceneMonitor, merge_scene_alerts, MODEL_PATH as FIRE_MODEL_PATH
 from earbuds import EarbudMonitor, ear_regions
 from behaviour_model import BehaviourMonitor, MODEL_PATH, verified
 from gestures import GestureTracker
@@ -39,7 +39,7 @@ from performance_log import append_performance_sample
 
 ROOT=Path(__file__).resolve().parent
 TOKEN=secrets.token_urlsafe(24)
-BUILD='T3-02-THIRD-EYE-20261216-R16-CHEST-ONLY'
+BUILD='T3-02-THIRD-EYE-R18-FIRE-SMOKE'
 
 def collect_action_alerts(behaviour, objects, raised_hands=0, near_chest=False, both_earbuds=False):
     alerts=list(behaviour['alerts'])
@@ -326,7 +326,7 @@ class Monitor:
                 detector=stack.enter_context(mp.tasks.vision.FaceLandmarker.create_from_options(opts))
                 aux=stack.enter_context(ProcessSecondaryWorker(ROOT,layout.get('aux',[])))
                 custom=stack.enter_context(BehaviourMonitor())
-                smoke_visual=SmokeVisual()
+                scene_monitor=stack.enter_context(SceneMonitor())
                 while not self.stop_event.is_set():
                     loop_begin=time.monotonic()
                     frame,captured_at,capture_sequence,dropped_frames,camera_read_ms=reader.read()
@@ -407,6 +407,7 @@ class Monitor:
                                 sum(hand[index].y for index in (0,5,9,13,17))/5 < shoulder_height-.04
                                 for hand in hands.hand_landmarks
                             )
+                    scene=scene_monitor.update(time.monotonic(),frame)
                     with self.lock:
                         raw_pose=pose
                         tier=self.tier_risk.update(elapsed,ear if quality=='TRACKED' else None,mar if quality=='TRACKED' else None,raw_pose if quality=='TRACKED' else None,moving=True)
@@ -443,12 +444,14 @@ class Monitor:
                         data['chest_phase']=('EMERGENCY' if gesture['seconds']>=10 else 'WARNING' if gesture['seconds']>=5 else 'OBSERVING') if chest_held else 'CLEAR'
                         data['face_quality']=quality
                         cues=landmarks_cues(result.face_landmarks,hands.hand_landmarks,torso.pose_landmarks,fresh_objects,frame.shape[1],frame.shape[0],custom_fresh=custom_fresh)
-                        cues['visual_smoke']=smoke_visual.update(elapsed,frame,result.face_landmarks[0] if quality=='TRACKED' and result.face_landmarks else None)
+                        cues['visual_smoke']=scene['smoke']
                         data['advanced'],extra=self.advanced.update(elapsed,data,cues,brightness,blur,signal,custom_fresh)
+                        extra=merge_scene_alerts(extra,scene)
+                        data['scene_hazards']=scene
                         data['advanced']['custom_model_error']=custom.error
                         data['advanced']['custom_model_status']=custom.status
                         # Count all explicit secondary-model events once per observed episode.
-                        event_labels={'GAZE_AWAY':'Looking away','SLOW_BLINK':'Slow blink','HEAD_NOD':'Possible head nod','EYE_RUB':'Eye rubbing','EATING':'Possible eating','SMOKING':'Possible smoking','SEATBELT':'Seat belt warning','POSTURE':'Posture change','CONVERSATION':'Head turned with mouth movement','SLUMP':'Driver slump','CAMERA_QUALITY':'Camera quality warning','FATIGUE_TREND':'Fatigue trend warning','RECOVERY_PENDING':'Recovery pending'}
+                        event_labels={'GAZE_AWAY':'Looking away','SLOW_BLINK':'Slow blink','HEAD_NOD':'Possible head nod','EYE_RUB':'Eye rubbing','EATING':'Possible eating','SMOKING':'Possible smoking / smoke','FIRE_HAZARD':'Possible fire','SEATBELT':'Seat belt warning','POSTURE':'Posture change','CONVERSATION':'Head turned with mouth movement','SLUMP':'Driver slump','CAMERA_QUALITY':'Camera quality warning','FATIGUE_TREND':'Fatigue trend warning','RECOVERY_PENDING':'Recovery pending'}
                         for alert in extra:
                             label=event_labels.get(alert.get('code'))
                             if label and label not in data['observed_actions']:data['observed_actions'].append(label)
@@ -579,10 +582,10 @@ class Handler(BaseHTTPRequestHandler):
             name = self.path.rsplit('/', 1)[-1]
             mime = 'text/javascript; charset=utf-8' if name.endswith('.js') else 'text/css; charset=utf-8'
             return self.send(200, (ROOT/'static'/name).read_bytes(), mime)
-        if self.path=='/api/version': return self.send(200,{'build':BUILD,'features':['wheel-area','phone-object-detector','action-popups','strong-alert-sound','three-second-head-turn','repeated-turn-counter','advanced-driver-monitoring','local-blackbox','local-face-registry','figma-third-eye-ui'], 'feature_groups':FEATURES})
+        if self.path=='/api/version': return self.send(200,{'build':BUILD,'features':['wheel-area','phone-object-detector','action-popups','strong-alert-sound','three-second-head-turn','repeated-turn-counter','advanced-driver-monitoring','local-blackbox','local-face-registry','figma-third-eye-ui','full-frame-fire-smoke'], 'feature_groups':FEATURES})
         if self.path=='/api/model-status':
             ready=verified(MODEL_PATH)
-            return self.send(200,{'available':ready,'status':'Verified SafeDrive weights present; start monitoring to load' if ready else 'Missing or invalid SafeDrive weights: run DOWNLOAD_DRIVER_MODEL.cmd'})
+            return self.send(200,{'available':ready,'status':'Verified SafeDrive weights present; start monitoring to load' if ready else 'Missing or invalid SafeDrive weights: run DOWNLOAD_DRIVER_MODEL.cmd','fire_model_present':FIRE_MODEL_PATH.is_file()})
         if self.path=='/api/status': return self.send(200,monitor.snapshot())
         if self.path.split('?')[0]=='/frame.jpg':
             with monitor.lock:
