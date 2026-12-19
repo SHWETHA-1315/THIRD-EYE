@@ -55,28 +55,41 @@ def find_split(root, split):
     return candidates[0]
 
 
-def inspect_split(image_dir,label_dir,names):
+def inspect_split(image_dir, label_dir, names, rejected=None, split=None):
     imgs=sorted(p for p in image_dir.rglob('*') if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS)
     if not imgs:raise ValueError(f'No images in {image_dir}')
-    counts={k:0 for k in names};empty=0
+    valid=[]
+    counts={k:0 for k in names};empty=0;skipped=0
     for image in imgs:
         label=label_dir/image.relative_to(image_dir).with_suffix('.txt')
-        # YOLO permits missing label files for genuine background-only images.
-        # In this pre-labelled pipeline a missing file is accepted as a
-        # background image, but explicitly reported for manual inspection.
-        lines=label.read_text(encoding='utf-8-sig').splitlines() if label.is_file() else []
-        if not lines:empty+=1
-        for line in lines:
-            parts=line.split()
-            if not parts:continue
-            if len(parts)!=5:raise ValueError(f'Bad bounding-box line in {label}: {line}')
-            cls=int(parts[0]); coords=list(map(float,parts[1:]))
-            if cls not in (0,1) or not all(0<=v<=1 for v in coords) or not all(v>0 for v in coords[2:]):
-                raise ValueError(f'Invalid normalized label in {label}: {line}')
-            counts[names[cls]]+=1
-    if not all(counts.values()):raise ValueError(f'Both smoke and fire must be represented in {image_dir}: {counts}')
-    print(f'{image_dir}: {len(imgs)} images, {counts}, {empty} backgrounds/empty labels',flush=True)
-    return imgs
+        image_counts={k:0 for k in names};reason=None
+        try:
+            # Missing/empty labels are allowed for background images. Corrupt
+            # annotations are never converted to negative/background samples.
+            lines=label.read_text(encoding='utf-8-sig').splitlines() if label.is_file() else []
+            for line_no,line in enumerate(lines,1):
+                parts=line.split()
+                if not parts:continue
+                if len(parts)!=5:raise ValueError(f'line {line_no}: expected class and 4 coordinates: {line}')
+                cls=int(parts[0]);coords=list(map(float,parts[1:]))
+                if cls not in (0,1) or not all(0<=v<=1 for v in coords) or not all(v>0 for v in coords[2:]):
+                    raise ValueError(f'line {line_no}: invalid normalized bounding box: {line}')
+                image_counts[names[cls]]+=1
+        except (OSError, UnicodeError, ValueError) as exc:
+            reason=str(exc)
+        if reason:
+            skipped+=1
+            if rejected is not None:
+                rejected.append({'split':split,'image':str(image.resolve()),
+                                 'label':str(label.resolve()),'reason':reason})
+            continue
+        # Count only completely valid images, including genuine backgrounds.
+        valid.append(image)
+        if not any(image_counts.values()):empty+=1
+        for k,v in image_counts.items():counts[k]+=v
+    if not all(counts.values()):raise ValueError(f'Both smoke and fire must be represented in {image_dir} after filtering: {counts}')
+    print(f'{image_dir}: {len(valid)}/{len(imgs)} valid images, {counts}, {empty} backgrounds, {skipped} invalid annotations quarantined',flush=True)
+    return valid
 
 
 def prepare_dataset(root, out, extra=None, source_classes=None):
@@ -84,25 +97,28 @@ def prepare_dataset(root, out, extra=None, source_classes=None):
     names=labels_from_yaml(root,source_classes)
     if extra and labels_from_yaml(extra)!=names:
         raise ValueError('Extra dataset class order differs. Export it using the same source class ID order first.')
-    split_paths={}
-    used=set()
+    out=Path(out).resolve();out.parent.mkdir(parents=True,exist_ok=True)
+    split_paths={};rejected=[];used=set();counts={}
     for split in SPLIT_NAMES:
         dirs=[find_split(root,split)]
         if extra:dirs.append(find_split(extra,split))
         imgs=[]
         for im,la in dirs:
-            imgs+=inspect_split(im,la,names)
-        # Reject exact reused paths across official splits; near-duplicate
-        # scenes/videos still require separate capture-level evaluation.
+            imgs+=inspect_split(im,la,names,rejected,split)
         resolved={p.resolve() for p in imgs}
         if len(resolved)!=len(imgs) or used.intersection(resolved):
             raise ValueError(f'Duplicate image path within/across {split} split')
         used.update(resolved)
-        # Ultralytics can accept lists of image directories, preserving labels
-        # under matching labels/ paths and avoiding a second multi-GB copy.
-        split_paths[split]=[p.resolve().as_posix() for p,_ in dirs]
-    out=Path(out);out.parent.mkdir(parents=True,exist_ok=True)
-    out.write_text(yaml.safe_dump({'path':Path(root).resolve().as_posix(),**split_paths,'nc':2,'names':list(names)},sort_keys=False),encoding='utf-8')
+        # An explicit list excludes the whole invalid image without changing
+        # the downloaded archive or silently deleting just its bad boxes.
+        listing=out.parent/f'{split}_images.txt'
+        listing.write_text('\n'.join(p.resolve().as_posix() for p in imgs)+'\n',encoding='utf-8')
+        split_paths[split]=listing.as_posix()
+        counts[split]=len(imgs)
+    quarantine=out.parent/'invalid_labels.json'
+    quarantine.write_text(json.dumps(rejected,indent=2),encoding='utf-8')
+    out.write_text(yaml.safe_dump({'path':out.parent.as_posix(),**split_paths,'nc':2,'names':list(names)},sort_keys=False),encoding='utf-8')
+    print(f'Dataset ready: {counts}; {len(rejected)} invalid images excluded. Report: {quarantine}',flush=True)
     return out,names
 
 
