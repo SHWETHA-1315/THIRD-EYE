@@ -22,7 +22,7 @@ If the automatic download requires Kaggle authentication or fails, download and 
 .\TRAIN_FIRE_SMOKE.cmd --dataset "D:\DFire" --epochs 50 --batch 8 --device 0
 ```
 
-If a dataset has no class YAML, confirm the class ID order from its publisher/labels and supply e.g. `--source-classes smoke fire`. Both classes must appear in train, validation and test. Use `--prepare-only` to check the dataset without training. The prep step prints class counts and counts of background/empty annotations; inspect them to ensure no positive sample was left unlabeled.
+If a dataset has no class YAML, confirm the class ID order from its publisher/labels and supply e.g. `--source-classes smoke fire`. Both classes must appear in train, validation and test. Use `--prepare-only` to check the dataset without training. The prep step prints class counts and true background/empty annotation counts. It excludes an entire image when an annotation is malformed (including zero width/height), records rejected images in `training_data/invalid_labels.json`, and writes per-split valid image lists. The original downloaded dataset is not modified.
 
 ## 2. Make white-smoke and cabin/screen examples more reliable
 
