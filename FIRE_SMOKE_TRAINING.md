@@ -2,7 +2,7 @@
 
 ## 1. Run locally (Windows + NVIDIA GPU)
 
-Stop THIRD EYE while training to leave GPU/RAM available. On the HP Victus RTX 5060, start with batch 8 at 640 pixels. Use a recent compatible NVIDIA driver and Python 3.11 x64 (3.12 or 3.13 also accepted). The optional Windows `py` launcher is not required. If no compatible Python is installed, run `winget install --id Python.Python.3.11 --exact --scope user` once; the existing Python 3.14/dashboard install is left untouched. For a nonstandard Python location, set `$env:THIRDEYE_TRAIN_PYTHON` to its full python.exe path before launching training.
+Stop THIRD EYE while training to leave GPU/RAM available. On the HP Victus RTX 5060, start with batch 8 at 640 pixels. Use a recent compatible NVIDIA driver and Existing Python 3.14 x64 is supported (3.11–3.13 also accepted). PyTorch 2.10.0 / torchvision 0.25.0 CUDA 12.8 wheels are available for Windows Python 3.14. The optional Windows `py` launcher is not required. If Python 3.14 is already installed, you do not need to install another Python. The existing dashboard environment is left untouched. For a nonstandard Python location, set `$env:THIRDEYE_TRAIN_PYTHON` to its full python.exe path before launching training.
 
 ```powershell
 cd "$env:USERPROFILE\THIRDEYE"
