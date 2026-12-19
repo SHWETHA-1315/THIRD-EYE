@@ -26,9 +26,10 @@ public class RelayService extends Service {
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
  private final ScheduledExecutorService guard=Executors.newSingleThreadScheduledExecutor();
  private PowerManager.WakeLock wake;
+ private CrashMotion crashMotion;
  private String trusted;
  private List<String> recipients;
- @Override public void onCreate(){super.onCreate();NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("relay","Bluetooth SOS relay",NotificationManager.IMPORTANCE_LOW));}
+ @Override public void onCreate(){super.onCreate();crashMotion=new CrashMotion(this);NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("relay","Bluetooth SOS relay",NotificationManager.IMPORTANCE_LOW));}
  @Override public int onStartCommand(Intent intent,int flags,int startId){
   if(intent!=null&&"STOP".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
   if(active)return START_NOT_STICKY;
@@ -41,7 +42,7 @@ public class RelayService extends Service {
    if(Build.VERSION.SDK_INT>=29){int serviceTypes=ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED)serviceTypes|=ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;startForeground(10,notification("Waiting for laptop"),serviceTypes);}else startForeground(10,notification("Waiting for laptop"));active=true;RelayStore.prefs(this).edit().putBoolean("active",true).apply();setStatus("Waiting for laptop");
    PowerManager pm=getSystemService(PowerManager.class);wake=pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"SafeDriveRelay:Bluetooth");wake.acquire(12*60*60*1000L);
    guard.schedule(()->{RelayStore.log(this,"12-hour relay session ended. Open app to restart.");stopSelf();},12,TimeUnit.HOURS);
-   worker.execute(()->listen(bm.getAdapter()));
+   crashMotion.start();worker.execute(()->listen(bm.getAdapter()));
   }catch(Exception e){RelayStore.log(this,"Cannot start: "+e.getMessage());RelayStore.status(this,"Stopped: "+e.getMessage());stopSelf();}
   return START_NOT_STICKY;
  }
@@ -75,7 +76,8 @@ public class RelayService extends Service {
  private String response(String id,boolean accepted,String state){JSONObject r=new JSONObject();try{r.put("v",1).put("id",id).put("accepted",accepted).put("status",state);}catch(JSONException ignored){}return r.toString();}
  private String handle(String raw){String id="";
   try{JSONObject o=new JSONObject(raw);id=o.optString("id","");if(o.optInt("v",0)!=1||!RelayRules.validId(id))return response(id,false,"INVALID_PROTOCOL");String type=o.optString("type","");
-   if("PING".equals(type)){JSONObject pong=new JSONObject(response(id,true,"CONNECTED"));pong.put("emergency_ready",emergencyReady());pong.put("relay_version",16);pong.put("readiness_reason",readinessReason());return pong.toString();}
+   if("PING".equals(type)){JSONObject pong=new JSONObject(response(id,true,"CONNECTED"));pong.put("emergency_ready",emergencyReady());pong.put("relay_version",20);pong.put("motion_supported",true);pong.put("readiness_reason",readinessReason());return pong.toString();}
+   if("MOTION".equals(type)){JSONObject reply=new JSONObject(response(id,true,"MOTION"));crashMotion.put(reply);reply.put("emergency_ready",emergencyReady());return reply.toString();}
    if("STATUS".equals(type))return response(id,true,RelayStore.state(this,id));
    if(!"SOS".equals(type))return response(id,false,"UNKNOWN_TYPE");
    synchronized(RelayStore.LOCK){
@@ -148,6 +150,6 @@ public class RelayService extends Service {
   try{TelecomManager telecom=getSystemService(TelecomManager.class);if(telecom==null)return "TELECOM_UNAVAILABLE";telecom.placeCall(Uri.fromParts("tel",recipients.get(0),null),new Bundle());return "CALL_REQUESTED_TO_PRIMARY_CONTACT";}catch(Exception e){return "CALL_FAILED_"+e.getClass().getSimpleName();}
  }
  private static void close(Closeable c){try{if(c!=null)c.close();}catch(IOException ignored){}}
- @Override public void onDestroy(){active=false;close(client);close(server);worker.shutdownNow();guard.shutdownNow();if(wake!=null&&wake.isHeld())wake.release();RelayStore.prefs(this).edit().putBoolean("active",false).apply();String s=RelayStore.prefs(this).getString("status","");if(!s.startsWith("Bluetooth stopped")&&!s.startsWith("Stopped:"))RelayStore.status(this,"Relay stopped");stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+ @Override public void onDestroy(){active=false;if(crashMotion!=null)crashMotion.stop();close(client);close(server);worker.shutdownNow();guard.shutdownNow();if(wake!=null&&wake.isHeld())wake.release();RelayStore.prefs(this).edit().putBoolean("active",false).apply();String s=RelayStore.prefs(this).getString("status","");if(!s.startsWith("Bluetooth stopped")&&!s.startsWith("Stopped:"))RelayStore.status(this,"Relay stopped");stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
  @Override public IBinder onBind(Intent intent){return null;}
 }

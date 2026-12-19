@@ -40,7 +40,7 @@ class BluetoothRelay:
         if self._serial is not None:
             self._serial.close()
 
-    def _request(self, packet: dict) -> dict:
+    def _request(self, packet: dict, timeout=None) -> dict:
         with self._lock:
             self._open()
             line = json.dumps(packet, ensure_ascii=True, separators=(",", ":")).encode() + b"\n"
@@ -50,7 +50,7 @@ class BluetoothRelay:
                 if written != len(line):
                     raise UnknownOutcome("Partial Bluetooth write; check this alert id before resending")
                 self._serial.flush()
-                deadline = time.monotonic() + self.timeout
+                deadline = time.monotonic() + (self.timeout if timeout is None else timeout)
                 buffer = bytearray()
                 while time.monotonic() < deadline:
                     byte = self._serial.read(1)
@@ -79,6 +79,9 @@ class BluetoothRelay:
 
     def ping(self) -> dict:
         return self._request({"v": 1, "type": "PING", "id": uuid.uuid4().hex})
+
+    def motion(self) -> dict:
+        return self._request({"v": 1, "type": "MOTION", "id": uuid.uuid4().hex}, timeout=1.5)
 
     def status(self, alert_id: str) -> dict:
         self._validate_id(alert_id)

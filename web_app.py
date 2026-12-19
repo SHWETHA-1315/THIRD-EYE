@@ -13,6 +13,7 @@ import traceback
 from camera_io import open_camera, named_cameras
 from phone_link import PhoneLink
 from emergency_cues import EmergencyCues
+from crash_detection import CrashFusion, CrashVision, motion_ready
 from face_registry import FaceRegistry
 from session_log import MinuteLog, IST
 from datetime import datetime
@@ -39,7 +40,7 @@ from performance_log import append_performance_sample
 
 ROOT=Path(__file__).resolve().parent
 TOKEN=secrets.token_urlsafe(24)
-BUILD='T3-02-THIRD-EYE-R19-TRAINABLE-FIRE-SMOKE'
+BUILD='T3-02-THIRD-EYE-R20-EXPERIMENTAL-CRASH-SOS'
 
 def collect_action_alerts(behaviour, objects, raised_hands=0, near_chest=False, both_earbuds=False):
     alerts=list(behaviour['alerts'])
@@ -146,6 +147,7 @@ class Monitor:
 
         self.chest_sent=False
         self.emergency_cues=EmergencyCues()
+        self.crash=CrashFusion()
 
         self.minute_log=None
         self.activity_log=[]
@@ -196,7 +198,7 @@ class Monitor:
             self.minute_log=MinuteLog(ROOT/'records')
             self.chest_sent=False
             self.emergency_cues.reset()
-
+            self.crash.reset()
 
 
 
@@ -219,6 +221,7 @@ class Monitor:
 
     def stop(self):
         self.stop_event.set()
+        with self.lock:self.crash.reset()
         worker=self.thread
         if worker: worker.join(timeout=5)
         with self.lock:
@@ -261,6 +264,8 @@ class Monitor:
             result['ist_time']=current.isoformat(timespec='seconds')
             result['night_mode']=current.hour>=20 or current.hour<6
             result['phone_link']=self.phone.snapshot()
+            result['crash']=self.crash.snapshot(time.monotonic())
+            result['crash']['motion_ready']=motion_ready(result['phone_link']['motion'],time.monotonic())
             result['face_identity']=self.faces.snapshot()
             result['auto_sos_enabled']=self.auto_sos
             result['auto_owner_alerts_enabled']=self.auto_owner_alerts
@@ -327,6 +332,7 @@ class Monitor:
                 aux=stack.enter_context(ProcessSecondaryWorker(ROOT,layout.get('aux',[])))
                 custom=stack.enter_context(BehaviourMonitor())
                 scene_monitor=stack.enter_context(SceneMonitor())
+                crash_vision=CrashVision()
                 while not self.stop_event.is_set():
                     loop_begin=time.monotonic()
                     frame,captured_at,capture_sequence,dropped_frames,camera_read_ms=reader.read()
@@ -338,6 +344,8 @@ class Monitor:
                         frame=cv2.resize(frame,(640,round(frame.shape[0]*640/frame.shape[1])),interpolation=cv2.INTER_AREA)
                     gray=cv2.cvtColor(frame,cv2.COLOR_BGR2GRAY)
                     brightness=float(gray.mean())
+                    visual_crash=crash_vision.update(gray,captured_at)
+                    self.phone.poll_motion(time.monotonic())
                     with self.lock: gamma=self.engine.settings.gamma
                     image=cv2.LUT(frame,gamma_lut) if gamma and brightness<65 else frame
                     if gamma and brightness<65:
@@ -494,6 +502,21 @@ class Monitor:
                             data['active_alerts'].append({'code':'EYES_CLOSED' if eye_alert else 'FATIGUE','severity':'CRITICAL' if tier['stage']=='CRITICAL HAZARD' else 'WARNING','priority':132 if eye_alert else 95,'message':'Long time eye closing: open your eyes' if eye_alert else tier['message'],'seconds':tier['closed_seconds']})
                         if tier['occluded']:
                             data['active_alerts'].append({'code':'CAMERA_QUALITY','severity':'WARNING','priority':85,'message':'DRIVER NOT DETECTED / CAMERA BLOCKED','seconds':tier['lost_seconds'],'object_only':True})
+                        now_crash=time.monotonic()
+                        link=self.phone.snapshot()
+                        if not self.stop_event.is_set():
+                            crash_due=self.crash.update(now_crash,visual_crash and now_crash-captured_at<.8,
+                                link['motion'],link['status']=='Connected' and link['emergency_ready'] and now_crash-captured_at<1.5)
+                            if crash_due:
+                                sent=self.phone.send('Possible collision: camera movement and mounted phone impact detected. Please check driver.',call=True)
+                                self.crash.complete(sent)
+                        crash=self.crash.snapshot(now_crash)
+                        if crash['state']=='COUNTDOWN':
+                            data['active_alerts'].append({'code':'CRASH_SOS','severity':'CRITICAL','priority':185,'message':'Possible collision. Emergency request in '+str(crash['seconds'])+'s — cancel if safe.','seconds':0,'object_only':True})
+                        elif crash['state']=='POSSIBLE CRASH - LOCAL ONLY':
+                            data['active_alerts'].append({'code':'CRASH_SOS','severity':'CRITICAL','priority':185,'message':'Possible collision. Local warning only; crash SOS not armed.','seconds':0,'object_only':True})
+                        elif crash['state']=='CAMERA MOVEMENT':
+                            data['active_alerts'].append({'code':'CRASH_SOS','severity':'ADVISORY','priority':60,'message':'Abrupt camera movement; no confirmed crash.','seconds':0,'object_only':True})
                         data['active_alerts'].sort(key=lambda a:a['priority'],reverse=True)
                         data['driver_risk']=tier['score']
                         data['driving']=behaviour
@@ -552,6 +575,7 @@ class Monitor:
                 self.jpeg=None
                 self.data={'stage':'ERROR','message':f'{type(exc).__name__}: {exc}','fps':0,'inference_ms':0,'score':None}
         finally:
+            with self.lock:self.crash.reset()
             if reader is not None:reader.close()
             elif cap is not None:cap.release()
             restore(layout)
@@ -636,6 +660,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path=='/api/phone/connect':
                 with monitor.lock:
                     monitor.auto_sos=False
+                    monitor.crash.reset()
                     monitor.emergency_cues.reset()
                 monitor.phone.connect(data.get('port',''))
             elif self.path=='/api/phone/arm':
@@ -646,10 +671,28 @@ class Handler(BaseHTTPRequestHandler):
                 with monitor.lock:
                     monitor.auto_sos=enabled
                     monitor.emergency_cues.reset()
+            elif self.path=='/api/crash/arm':
+                enabled=data.get('enabled')
+                if not isinstance(enabled,bool):raise ValueError('enabled must be boolean')
+                with monitor.lock:
+                    now=time.monotonic()
+                    link=monitor.phone.snapshot()
+                    if enabled:
+                        if monitor.crash.deadline is not None:raise ValueError('Cancel the current countdown before rearming.')
+                        if data.get('mounted') is not True:raise ValueError('Confirm the phone is securely mounted.')
+                        if not monitor.thread or not monitor.thread.is_alive() or monitor.stop_event.is_set() or now-getattr(monitor,'frame_at',0)>1.5:raise ValueError('Start live camera monitoring first.')
+                        if not link['motion_supported'] or link['status']!='Connected' or not link['emergency_ready'] or not motion_ready(link['motion'],now):raise ValueError('Connect R20 Relay with automatic calling enabled and fresh accelerometer + gyroscope readings.')
+                    monitor.crash.arm(enabled,now)
+            elif self.path=='/api/crash/cancel':
+                with monitor.lock:
+                    if monitor.crash.state in ('DISPATCHING','REQUEST QUEUED - CHECK PHONE','NOT SENT - CHECK RELAY'):
+                        raise ValueError('Countdown ended. Check the phone; a queued request cannot be recalled.')
+                    monitor.crash.cancel()
             elif self.path=='/api/phone/owner-alerts':
                 if data.get('enabled') is not False:raise ValueError('R16 sends only chest emergency SMS and calls')
                 monitor.auto_owner_alerts=False
             elif self.path=='/api/phone/disconnect':
+                with monitor.lock:monitor.crash.reset()
                 monitor.auto_sos=False
                 monitor.auto_owner_alerts=False
                 monitor.phone.close()

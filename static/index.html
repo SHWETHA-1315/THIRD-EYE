@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/static/console.css">
 </head>
 <body>
+<div id="crashBanner" hidden role="alert" style="position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;max-width:95vw;width:460px;background:#9c1c1c;color:white;padding:16px;border-radius:12px;box-shadow:0 6px 22px #0004"><strong id="crashBannerText">Possible collision</strong><p>Emergency call + SMS to trusted contact.</p><button type="button" class="btn btn-outline" id="crashCancelFloating" style="background:white;color:#711">Cancel SOS</button></div>
   <a class="skip-link" href="#main">Skip to monitoring</a>
 
   <header class="app-header">
@@ -172,7 +173,8 @@
           <div class="panel-heading"><div><h2 id="relayHeading">Relay App Connection</h2><p>Connect the companion app over Bluetooth serial.</p></div><button class="btn btn-dark" id="openRelayDialog" type="button">Connect App</button></div>
           <div class="relay-summary"><span>Serial / COM port connection</span><strong id="relayStatusSummary">Not connected</strong></div>
           <label class="inline-switch relay-summary-switch"><input type="checkbox" id="relayArmSummary"><span class="switch-track" aria-hidden="true"></span><span>Emergency call + GPS SMS (chest 10s only)</span></label>
-          <p class="notice">Only emergency relay: chest gesture held 10 seconds. The phone requests a call and sends an SMS with the reason and available Google Maps location to the primary trusted contact. Other detections remain local alarms.</p>
+          <p class="notice">Chest emergency: gesture held 10 seconds. The phone requests a call and sends an SMS with the reason and available Google Maps location to the primary trusted contact. Other detections remain local alarms unless separately armed below.</p>
+          <div class="notice danger-note" id="crashPanel"><strong>Crash SOS · Experimental</strong><p id="crashStatus" role="status">Off. R20 Relay and live camera required.</p><label class="inline-switch"><input type="checkbox" id="crashArm"><span class="switch-track" aria-hidden="true"></span><span>Arm crash SOS (mounted phone + camera)</span></label><p>Possible impact triggers a 10-second cancellation window, then one call + GPS SMS. Not a certified crash detector.</p><button class="btn btn-outline" id="crashCancel" type="button" hidden>Cancel crash SOS</button></div>
         </section>
       </div>
 
@@ -212,6 +214,7 @@
 <label class="switch-row"><span class="switch-label">One hand warning</span><span class="switch-control"><input checked data-buzzer="ONE_HAND_AWAY" id="buzzer-ONE_HAND_AWAY" type="checkbox" aria-label="Alert sound for One hand warning"><span class="switch-track" aria-hidden="true"></span></span></label>
 <label class="switch-row"><span class="switch-label">One hand raised</span><span class="switch-control"><input checked data-buzzer="ONE_HAND_RAISED" id="buzzer-ONE_HAND_RAISED" type="checkbox" aria-label="Alert sound for One hand raised"><span class="switch-track" aria-hidden="true"></span></span></label>
 <label class="switch-row"><span class="switch-label">Both hands off steering</span><span class="switch-control"><input checked data-buzzer="BOTH_HANDS_AWAY" id="buzzer-BOTH_HANDS_AWAY" type="checkbox" aria-label="Alert sound for Both hands off steering"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">Possible collision</span><span class="switch-control"><input checked data-buzzer="CRASH_SOS" id="buzzer-CRASH_SOS" type="checkbox" aria-label="Alert sound for possible collision"><span class="switch-track" aria-hidden="true"></span></span></label>
 <label class="switch-row"><span class="switch-label">Hand near chest</span><span class="switch-control"><input checked data-buzzer="CHEST" id="buzzer-CHEST" type="checkbox" aria-label="Alert sound for Hand near chest"><span class="switch-track" aria-hidden="true"></span></span></label>
 <label class="switch-row"><span class="switch-label">Prolonged hand near head</span><span class="switch-control"><input checked data-buzzer="EYE_RUB" id="buzzer-EYE_RUB" type="checkbox" aria-label="Alert sound for Prolonged hand near head"><span class="switch-track" aria-hidden="true"></span></span></label>
 <label class="switch-row"><span class="switch-label">Hands near face</span><span class="switch-control"><input checked data-buzzer="BOTH_HANDS_FACE" id="buzzer-BOTH_HANDS_FACE" type="checkbox" aria-label="Alert sound for Hands near face"><span class="switch-track" aria-hidden="true"></span></span></label>
@@ -393,7 +396,7 @@ function visibleAlerts(d,stale){
 function showActions(d,stale){
  const valid=d.running&&!stale&&!d.calibrating&&['NORMAL','ADVISORY','WARNING','CRITICAL','EMERGENCY_DEMO'].includes(d.stage),alerts=visibleAlerts(d,stale),box=$('actionPopup');
  const fire=alerts.find(x=>x.code==='FIRE_HAZARD');const emergency=valid&&d.stage==='EMERGENCY_DEMO'&&!fire;let a=fire||alerts[0];let key=a?buzzerKey(a):'';let restCue=key==='YAWN'||key==='EYES_CLOSED';if(restCue){if(restPopupKey!==key){restPopupKey=key;restPopupUntil=performance.now()+3000;}if(performance.now()>restPopupUntil){a=null;}}else{restPopupKey=null;restPopupUntil=0;}box.hidden=(!a&&!emergency);
- if(!box.hidden){const titleKey=a?buzzerKey(a):'';$('popupTitle').textContent=emergency?'Urgent driver alert':titleKey==='YAWN'||titleKey==='EYES_CLOSED'?'TAKE A REST':titleKey==='FIRE_HAZARD'?'FIRE WARNING':titleKey==='SMOKING'?'SMOKE REMINDER':a.code==='PHONE_USE'&&a.object_only?'SMARTPHONE · CRITICAL':a.code==='HANDS_RAISED'?'Both hands raised':a.code==='ONE_HAND_RAISED'?'One hand raised':a.code==='CHEST'?'Hand near chest':a.severity==='CRITICAL'?'Critical warning':a.severity==='ADVISORY'?'Advisory':'Warning active';$('popupMessage').textContent=emergency?friendlyMessage(d.message):titleKey==='YAWN'?'Yawning detected. Take a safe rest break when possible.':titleKey==='EYES_CLOSED'?'Eyes have remained closed for more than 2 seconds. Open your eyes and stop safely if needed.':a.message;box.className=emergency||a?.severity==='CRITICAL'?'urgent':''}
+ if(!box.hidden){const titleKey=a?buzzerKey(a):'';$('popupTitle').textContent=emergency?'Urgent driver alert':titleKey==='YAWN'||titleKey==='EYES_CLOSED'?'TAKE A REST':titleKey==='CRASH_SOS'?'POSSIBLE COLLISION':titleKey==='FIRE_HAZARD'?'FIRE WARNING':titleKey==='SMOKING'?'SMOKE REMINDER':a.code==='PHONE_USE'&&a.object_only?'SMARTPHONE · CRITICAL':a.code==='HANDS_RAISED'?'Both hands raised':a.code==='ONE_HAND_RAISED'?'One hand raised':a.code==='CHEST'?'Hand near chest':a.severity==='CRITICAL'?'Critical warning':a.severity==='ADVISORY'?'Advisory':'Warning active';$('popupMessage').textContent=emergency?friendlyMessage(d.message):titleKey==='YAWN'?'Yawning detected. Take a safe rest break when possible.':titleKey==='EYES_CLOSED'?'Eyes have remained closed for more than 2 seconds. Open your eyes and stop safely if needed.':a.message;box.className=emergency||a?.severity==='CRITICAL'?'urgent':''}
  const extra=alerts.slice(1).map(alert=>alert.message);
  setText('popupExtras',extra.join('\n'));
  setText('alertAnnouncement',!box.hidden?[$('popupTitle').textContent,$('popupMessage').textContent,...extra].join('. '):'');
@@ -647,6 +650,26 @@ const faceEnabled=document.getElementById('faceEnabled');
 document.getElementById('registerFace').onclick=async()=>{if(!confirm('Confirm this person consents to face registration and local storage.'))return;try{await action('face/register',{name:document.getElementById('driverName').value,consent:true});alert('Face registered locally')}catch(e){alert(e.message)}};
 faceEnabled.onchange=async()=>{if(faceEnabled.checked&&!confirm('Enable local face matching, attendance and local anonymous-driver snapshots? No images are sent to the phone.')){faceEnabled.checked=false;return}try{await action('face/enable',{enabled:faceEnabled.checked})}catch(e){faceEnabled.checked=false;alert(e.message)}};
 let relayArmPending=false,relayArmError="";
+const crashArm=$('crashArm'),crashCancel=$('crashCancel');
+let crashBusy=false,crashError='';
+if(crashArm)crashArm.onchange=async()=>{
+ const enabled=crashArm.checked;
+ if(enabled&&!confirm('Experimental crash SOS: confirm the phone and camera are securely mounted, your trusted contact consents, and real call + SMS may be sent after 10 seconds.')){crashArm.checked=false;return}
+ crashBusy=true;crashError='';crashArm.disabled=true;
+ try{await action('crash/arm',{enabled,mounted:enabled})}catch(e){crashError=e.message;crashArm.checked=false}
+ finally{crashBusy=false;crashArm.disabled=false}
+};
+async function cancelCrash(){crashError='';try{await action('crash/cancel')}catch(e){crashError=e.message;alert(e.message)}}
+if(crashCancel)crashCancel.onclick=cancelCrash;
+if($('crashCancelFloating'))$('crashCancelFloating').onclick=cancelCrash;
+function renderCrash(d){
+ if(!crashArm)return;
+ const c=d.crash||{},p=d.phone_link||{};
+ if(!crashBusy)crashArm.checked=!!c.armed;
+ crashCancel.hidden=c.seconds==null&&c.state!=='POSSIBLE CRASH - LOCAL ONLY';
+ if($('crashBanner')){$('crashBanner').hidden=c.seconds==null;$('crashBannerText').textContent='POSSIBLE COLLISION · SOS in '+(c.seconds??0)+'s';}
+ $('crashStatus').textContent=crashError||(c.seconds!=null?'POSSIBLE COLLISION · emergency in '+c.seconds+'s':(c.state||'OFF')+(p.motion_supported?(c.motion_ready?' · Motion sensors ready':' · Waiting for motion sensors / emergency permissions'):' · Install R20 Relay'));
+}
 const relayPort=document.getElementById('relayPort'),relayStatus=document.getElementById('relayStatus'),relayArm=document.getElementById('relayArm');
 document.getElementById('relayConnect').onclick=async()=>{relayArmError='';try{await action('phone/connect',{port:relayPort.value});relayStatus.textContent='Checking phone reply…'}catch(e){relayStatus.textContent=e.message}};
 document.getElementById('relayDisconnect').onclick=async()=>{relayArmError='';try{await action('phone/disconnect');relayArm.checked=false}catch(e){relayStatus.textContent=e.message}};
@@ -709,6 +732,7 @@ updateHeaderClock();setInterval(updateHeaderClock,1000);
         text('metric-head-yaw', pose && Number.isFinite(pose[0]) ? `${Math.round(pose[0])}°` : '—');
         text('metric-head-pitch', pose && Number.isFinite(pose[1]) ? `${Math.round(pose[1])}°` : '—');
         text('metric-head-roll', pose && Number.isFinite(pose[2]) ? `${Math.round(pose[2])}°` : '—');
+        renderCrash(d);
         const phone = d.phone_link || {};
         const mobileConnected = phone.status === 'Connected';
         const webcamConnected = !!d.running && !stale && d.stage !== 'ERROR';
