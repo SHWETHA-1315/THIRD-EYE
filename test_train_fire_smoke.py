@@ -22,8 +22,24 @@ class TrainingTests(unittest.TestCase):
             self.assertEqual(names,('smoke','fire'))
             import yaml
             data=yaml.safe_load(result.read_text())
-            self.assertEqual(len(data['test']),1)
-            self.assertIn('/valid/images',data['val'][0])
+            self.assertEqual(len(Path(data['test']).read_text().splitlines()),2)
+            self.assertIn('/valid/images',Path(data['val']).read_text())
+    def test_invalid_zero_size_image_quarantined(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/'data';root.mkdir();self.create_fixture(root)
+            bad=root/'train'/'images'/'AoF05470.jpg'
+            bad.write_bytes(b'fixture')
+            # A valid object plus a zero-size object: exclude the whole image.
+            (root/'train'/'labels'/'AoF05470.txt').write_text('1 .5 .5 .2 .2\n0 .55859375 .466666 0.0 0.0\n')
+            original=(root/'train'/'labels'/'AoF05470.txt').read_bytes()
+            result,_=prepare_dataset(root,Path(tmp)/'out.yaml')
+            listing=(Path(tmp)/'train_images.txt').read_text()
+            self.assertNotIn('AoF05470',listing)
+            self.assertEqual(len(listing.splitlines()),2)
+            report=json.loads((Path(tmp)/'invalid_labels.json').read_text())
+            self.assertEqual(len(report),1)
+            self.assertIn('0.0 0.0',report[0]['reason'])
+            self.assertEqual((root/'train'/'labels'/'AoF05470.txt').read_bytes(),original)
     def test_class_yaml_reversed(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/'data.yml';p.write_text('names: {0: fire, 1: smoke}')
