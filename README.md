@@ -1,4 +1,4 @@
-# THIRD EYE — R18
+# THIRD EYE — R19
 
 **Offline-first, camera-based driver monitoring and alerting prototype.**
 
@@ -39,6 +39,10 @@ The original R17 ZIP contains these model artifacts. Place them under `models/` 
 - Camera-only alerts operate even if no person is detected. Test with recorded examples or images on a stationary camera. Do not create smoke or start a fire for testing. No automatic emergency calls or SMS for these new alerts.
 
 Review third-party model and library licenses before distribution.
+
+## Train your own fire/smoke detector
+
+Use `TRAIN_FIRE_SMOKE.cmd --epochs 50 --batch 8 --device 0` for local GPU fine-tuning. This uses a separate training environment, the D-Fire YOLO dataset, a held-out test evaluation, and an automatic verified local ONNX export. The dashboard prefers the locally trained model. See [FIRE_SMOKE_TRAINING.md](FIRE_SMOKE_TRAINING.md) for dataset preparation, custom white-smoke examples and setup instructions. Weights are not committed to GitHub.
 
 ## Tests
 

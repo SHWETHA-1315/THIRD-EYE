@@ -1,9 +1,12 @@
 """One-time optional model setup. Run locally with internet access."""
 from pathlib import Path
 import urllib.request
-from fire_smoke_model import MODEL_PATH, MODEL_URL, MODEL_CARD, verified
+from fire_smoke_model import MODEL_PATH, MODEL_URL, MODEL_CARD, verified, custom_model_info
 
 def main():
+    if custom_model_info():
+        print("Locally trained fire/smoke ONNX verified and ready.")
+        return
     if verified():
         print('Fire/smoke ONNX model verified and ready.')
         return

@@ -30,3 +30,12 @@ models/*
 # IDE files
 .idea/
 .vscode/
+# Fire/smoke local training artifacts
+.train-venv/
+training_data/
+training_runs/
+runs/
+datasets/
+*.pt
+*.onnx
+*.cache

@@ -8,24 +8,43 @@ import time
 import numpy as np
 
 MODEL_PATH = Path(__file__).resolve().parent / 'models' / 'fire-smoke-yolov8n.onnx'
+CUSTOM_MODEL_PATH=MODEL_PATH.with_name('fire-smoke-custom.onnx')
+CUSTOM_MANIFEST=CUSTOM_MODEL_PATH.with_suffix('.json')
 MODEL_URL = 'https://huggingface.co/tanzfisch/fire-smoke-yolov8n-onnx/resolve/main/fire-smoke-yolov8n.onnx'
 MODEL_CARD = 'https://huggingface.co/tanzfisch/fire-smoke-yolov8n-onnx'
 MODEL_SHA = 'e0f424ebecedd80ba9be95e06d22a68015098762ceecade0eebfd3029a35f48c'
 LABELS = ('smoke', 'fire')
 
 
-def verified(path=MODEL_PATH):
-    p = Path(path)
+def sha256_file(path):
+    p=Path(path)
     if not p.is_file():
-        return False
+        return None
     digest = hashlib.sha256()
     with p.open('rb') as f:
         for chunk in iter(lambda: f.read(1024*1024), b''):
             digest.update(chunk)
-    return digest.hexdigest() == MODEL_SHA
+    return digest.hexdigest()
 
 
-def decode_predictions(output, w, h, scale, confidence=(.30, .35)):
+def verified(path=MODEL_PATH):
+    return sha256_file(path)==MODEL_SHA
+
+
+def custom_model_info(path=CUSTOM_MODEL_PATH, manifest=None):
+    p=Path(path);m=Path(manifest) if manifest else p.with_suffix('.json')
+    try:
+        data=json.loads(m.read_text(encoding='utf-8'))
+        if (data.get('schema')!=1 or data.get('size')!=640 or data.get('letterbox')!='center'
+            or sorted(data.get('labels',[]))!=['fire','smoke']
+            or not p.is_file() or sha256_file(p)!=data.get('sha256')):
+            return None
+        return data
+    except (OSError,TypeError,ValueError):
+        return None
+
+
+def decode_predictions(output, w, h, scale, confidence=(.30, .35), labels=LABELS, pad=(0,0)):
     """YOLOv8 raw output (1,6,8400), top-left letterbox, class-wise NMS."""
     rows = np.asarray(output)
     if rows.ndim != 3 or rows.shape[0] != 1 or rows.shape[1] != 6:
@@ -39,8 +58,8 @@ def decode_predictions(output, w, h, scale, confidence=(.30, .35)):
         return []
     boxes = np.column_stack((rows[:,0]-rows[:,2]/2, rows[:,1]-rows[:,3]/2,
                              rows[:,0]+rows[:,2]/2, rows[:,1]+rows[:,3]/2))/scale
-    boxes[:,[0,2]] = np.clip(boxes[:,[0,2]],0,w)
-    boxes[:,[1,3]] = np.clip(boxes[:,[1,3]],0,h)
+    boxes[:,[0,2]] = np.clip(boxes[:,[0,2]]-pad[0]/scale,0,w)
+    boxes[:,[1,3]] = np.clip(boxes[:,[1,3]]-pad[1]/scale,0,h)
     out = []
     for cls in (0,1):
         indices = np.flatnonzero((classes==cls)&(boxes[:,2]>boxes[:,0])&(boxes[:,3]>boxes[:,1]))
@@ -48,7 +67,7 @@ def decode_predictions(output, w, h, scale, confidence=(.30, .35)):
         while len(indices) and len(out)<20:
             i = indices[0]
             x1,y1,x2,y2 = boxes[i]
-            out.append({'label':LABELS[cls], 'confidence':round(float(scores[i]),3),
+            out.append({'label':labels[cls], 'confidence':round(float(scores[i]),3),
                         'box':[round(float(x1/w),4),round(float(y1/h),4),
                                round(float(x2/w),4),round(float(y2/h),4)]})
             rest = indices[1:]
@@ -62,9 +81,21 @@ def decode_predictions(output, w, h, scale, confidence=(.30, .35)):
 
 
 class FireSmokeDetector:
-    def __init__(self, path=MODEL_PATH):
-        if not verified(path):
-            raise RuntimeError('Fire/smoke weights missing or checksum mismatch; run SETUP_FIRE_SMOKE.cmd')
+    def __init__(self, path=None):
+        manifest=custom_model_info() if path is None else None
+        if manifest:
+            path=CUSTOM_MODEL_PATH
+            self.labels=tuple(manifest['labels'])
+            self.center=True
+            self.source_name='locally trained YOLOv8n'
+        else:
+            path=MODEL_PATH if path is None else Path(path)
+            if not verified(path):
+                raise RuntimeError('Fire/smoke weights missing or invalid; train with TRAIN_FIRE_SMOKE.cmd or run SETUP_FIRE_SMOKE.cmd')
+            self.labels=LABELS
+            self.center=False
+            self.source_name='downloaded YOLOv8n'
+
         import onnxruntime as ort
         options=ort.SessionOptions()
         options.intra_op_num_threads=1
@@ -80,13 +111,18 @@ class FireSmokeDetector:
         import cv2
         h,w=frame.shape[:2]
         scale=min(self.size/h,self.size/w)
-        # Letterbox exactly as the published ONNX example.
-        resized=cv2.resize(frame,(max(1,int(w*scale)),max(1,int(h*scale))))
+        # Locally trained Ultralytics models use centered letterbox; the
+        # previously supplied ONNX keeps its published top-left convention.
+        rw=max(1,round(w*scale) if self.center else int(w*scale))
+        rh=max(1,round(h*scale) if self.center else int(h*scale))
+        resized=cv2.resize(frame,(rw,rh))
+        px=(self.size-rw)//2 if self.center else 0
+        py=(self.size-rh)//2 if self.center else 0
         padded=np.full((self.size,self.size,3),114,dtype=np.float32)
-        padded[:resized.shape[0],:resized.shape[1]]=resized[:,:,::-1]
+        padded[py:py+rh,px:px+rw]=resized[:,:,::-1]
         tensor=np.ascontiguousarray((padded/255).transpose(2,0,1)[None])
         output=self.session.run(None,{self.input_name:tensor})[0]
-        return decode_predictions(output,w,h,scale)
+        return decode_predictions(output,w,h,scale,confidence=tuple(.30 if l=='smoke' else .35 for l in self.labels),labels=self.labels,pad=(px,py))
 
 
 class SceneModelWorker:
@@ -119,7 +155,7 @@ class SceneModelWorker:
             with self.lock:
                 self.status=f'AI unavailable: {exc}'
             return
-        with self.lock: self.status='Fire/smoke AI ready'
+        with self.lock: self.status='Fire/smoke AI ready · '+getattr(detector,'source_name','ONNX')
         while not self.stop.is_set():
             try:
                 token,frame=self.pending.get(timeout=.2)
@@ -141,7 +177,7 @@ class SceneModelWorker:
             status=self.status
             result=self.result
             at=self.finished_at
-        if status=='Fire/smoke AI ready' and now-self.last_submit>=self.interval:
+        if status.startswith('Fire/smoke AI ready') and now-self.last_submit>=self.interval:
             self.last_submit=now
             if not self.pending.full():
                 self.pending.put_nowait((now, frame.copy()))

@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from engine import Engine
 from risk import Risk
 from advanced import Advanced, BlackBox, landmarks_cues, FEATURES, ALERTS
-from fire_smoke_model import SceneMonitor, merge_scene_alerts, MODEL_PATH as FIRE_MODEL_PATH
+from fire_smoke_model import SceneMonitor, merge_scene_alerts, MODEL_PATH as FIRE_MODEL_PATH, CUSTOM_MODEL_PATH
 from earbuds import EarbudMonitor, ear_regions
 from behaviour_model import BehaviourMonitor, MODEL_PATH, verified
 from gestures import GestureTracker
@@ -39,7 +39,7 @@ from performance_log import append_performance_sample
 
 ROOT=Path(__file__).resolve().parent
 TOKEN=secrets.token_urlsafe(24)
-BUILD='T3-02-THIRD-EYE-R18-FIRE-SMOKE'
+BUILD='T3-02-THIRD-EYE-R19-TRAINABLE-FIRE-SMOKE'
 
 def collect_action_alerts(behaviour, objects, raised_hands=0, near_chest=False, both_earbuds=False):
     alerts=list(behaviour['alerts'])
@@ -585,7 +585,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/api/version': return self.send(200,{'build':BUILD,'features':['wheel-area','phone-object-detector','action-popups','strong-alert-sound','three-second-head-turn','repeated-turn-counter','advanced-driver-monitoring','local-blackbox','local-face-registry','figma-third-eye-ui','full-frame-fire-smoke'], 'feature_groups':FEATURES})
         if self.path=='/api/model-status':
             ready=verified(MODEL_PATH)
-            return self.send(200,{'available':ready,'status':'Verified SafeDrive weights present; start monitoring to load' if ready else 'Missing or invalid SafeDrive weights: run DOWNLOAD_DRIVER_MODEL.cmd','fire_model_present':FIRE_MODEL_PATH.is_file()})
+            return self.send(200,{'available':ready,'status':'Verified SafeDrive weights present; start monitoring to load' if ready else 'Missing or invalid SafeDrive weights: run DOWNLOAD_DRIVER_MODEL.cmd','fire_model_present':(FIRE_MODEL_PATH.is_file() or CUSTOM_MODEL_PATH.is_file())})
         if self.path=='/api/status': return self.send(200,monitor.snapshot())
         if self.path.split('?')[0]=='/frame.jpg':
             with monitor.lock:
