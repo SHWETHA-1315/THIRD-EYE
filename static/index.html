@@ -107,6 +107,7 @@
           <div class="live-reading-row"><span>Earbud</span><strong id="earbudStatus" role="status">Start monitoring to check</strong></div>
           <div class="live-reading-row"><span>Eyes</span><strong id="liveEyes">Unknown</strong></div>
           <div class="live-reading-row"><span>Smartphone</span><strong id="livePhone">Unknown</strong></div>
+          <div class="live-reading-row"><span>Seat belt</span><strong id="liveSeatbelt" role="status">Unknown</strong></div>
           <div class="live-reading-row"><span>Visible smoke</span><strong id="liveSmoke">Unknown</strong></div>
           <div class="live-reading-row"><span>Fire / flames</span><strong id="liveFire">Unknown</strong></div>
           <div class="live-reading-row"><span>Blinks this minute</span><strong id="liveBlinkRate">—</strong></div>
@@ -229,7 +230,7 @@
 <label class="switch-row"><span class="switch-label">Possible drinking</span><span class="switch-control"><input checked data-buzzer="DRINKING" id="buzzer-DRINKING" type="checkbox" aria-label="Alert sound for Possible drinking"><span class="switch-track" aria-hidden="true"></span></span></label>
 <label class="switch-row"><span class="switch-label">Smoking / visible smoke</span><span class="switch-control"><input checked data-buzzer="SMOKING" id="buzzer-SMOKING" type="checkbox" aria-label="Alert sound for Smoking / visible smoke"><span class="switch-track" aria-hidden="true"></span></span></label>
 <label class="switch-row"><span class="switch-label">Fire / flames</span><span class="switch-control"><input checked data-buzzer="FIRE_HAZARD" id="buzzer-FIRE_HAZARD" type="checkbox" aria-label="Alert sound for Fire / flames"><span class="switch-track" aria-hidden="true"></span></span></label>
-<label class="switch-row" title="Detection remains visible; sound is off by default and can be enabled manually."><span class="switch-label">Seat belt detection (sound off by default)</span><span class="switch-control"><input data-default-off="true" data-buzzer="SEATBELT" id="buzzer-SEATBELT" type="checkbox" aria-label="Alert sound for Seat belt detection"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row" title="Sound is enabled by default; mute this alarm if needed."><span class="switch-label">Seat belt warning</span><span class="switch-control"><input checked data-buzzer="SEATBELT" id="buzzer-SEATBELT" type="checkbox" aria-label="Alert sound for Seat belt detection"><span class="switch-track" aria-hidden="true"></span></span></label>
 </section>
           </div>
           <details class="alert-advanced">
@@ -396,7 +397,7 @@ function visibleAlerts(d,stale){
 function showActions(d,stale){
  const valid=d.running&&!stale&&!d.calibrating&&['NORMAL','ADVISORY','WARNING','CRITICAL','EMERGENCY_DEMO'].includes(d.stage),alerts=visibleAlerts(d,stale),box=$('actionPopup');
  const fire=alerts.find(x=>x.code==='FIRE_HAZARD');const emergency=valid&&d.stage==='EMERGENCY_DEMO'&&!fire;let a=fire||alerts[0];let key=a?buzzerKey(a):'';let restCue=key==='YAWN'||key==='EYES_CLOSED';if(restCue){if(restPopupKey!==key){restPopupKey=key;restPopupUntil=performance.now()+3000;}if(performance.now()>restPopupUntil){a=null;}}else{restPopupKey=null;restPopupUntil=0;}box.hidden=(!a&&!emergency);
- if(!box.hidden){const titleKey=a?buzzerKey(a):'';$('popupTitle').textContent=emergency?'Urgent driver alert':titleKey==='YAWN'||titleKey==='EYES_CLOSED'?'TAKE A REST':titleKey==='CRASH_SOS'?'POSSIBLE COLLISION':titleKey==='FIRE_HAZARD'?'FIRE WARNING':titleKey==='SMOKING'?'SMOKE REMINDER':a.code==='PHONE_USE'&&a.object_only?'SMARTPHONE · CRITICAL':a.code==='HANDS_RAISED'?'Both hands raised':a.code==='ONE_HAND_RAISED'?'One hand raised':a.code==='CHEST'?'Hand near chest':a.severity==='CRITICAL'?'Critical warning':a.severity==='ADVISORY'?'Advisory':'Warning active';$('popupMessage').textContent=emergency?friendlyMessage(d.message):titleKey==='YAWN'?'Yawning detected. Take a safe rest break when possible.':titleKey==='EYES_CLOSED'?'Eyes have remained closed for more than 2 seconds. Open your eyes and stop safely if needed.':a.message;box.className=emergency||a?.severity==='CRITICAL'?'urgent':''}
+ if(!box.hidden){const titleKey=a?buzzerKey(a):'';$('popupTitle').textContent=emergency?'Urgent driver alert':titleKey==='YAWN'||titleKey==='EYES_CLOSED'?'TAKE A REST':titleKey==='SEATBELT'?'FASTEN SEAT BELT':titleKey==='CRASH_SOS'?'POSSIBLE COLLISION':titleKey==='FIRE_HAZARD'?'FIRE WARNING':titleKey==='SMOKING'?'SMOKE REMINDER':a.code==='PHONE_USE'&&a.object_only?'SMARTPHONE · CRITICAL':a.code==='HANDS_RAISED'?'Both hands raised':a.code==='ONE_HAND_RAISED'?'One hand raised':a.code==='CHEST'?'Hand near chest':a.severity==='CRITICAL'?'Critical warning':a.severity==='ADVISORY'?'Advisory':'Warning active';$('popupMessage').textContent=emergency?friendlyMessage(d.message):titleKey==='YAWN'?'Yawning detected. Take a safe rest break when possible.':titleKey==='EYES_CLOSED'?'Eyes have remained closed for more than 2 seconds. Open your eyes and stop safely if needed.':a.message;box.className=emergency||a?.severity==='CRITICAL'?'urgent':''}
  const extra=alerts.slice(1).map(alert=>alert.message);
  setText('popupExtras',extra.join('\n'));
  setText('alertAnnouncement',!box.hidden?[$('popupTitle').textContent,$('popupMessage').textContent,...extra].join('. '):'');
@@ -511,7 +512,7 @@ function cancelTones(){
 })();;
 
 function initBuzzerControls(){
- try{if(localStorage.getItem('third-eye:r12-seatbelt-off')!=='1'){localStorage.setItem('driver-monitor:buzzer:SEATBELT','off');localStorage.setItem('third-eye:r12-seatbelt-off','1')}}catch(error){}
+ try{if(localStorage.getItem('third-eye:r21-seatbelt-on')!=='1'){localStorage.setItem('driver-monitor:buzzer:SEATBELT','on');localStorage.setItem('third-eye:r21-seatbelt-on','1')}}catch(error){}
  for(const toggle of document.querySelectorAll('[data-buzzer]')){
   const key='driver-monitor:buzzer:'+toggle.dataset.buzzer;
   try{const saved=localStorage.getItem(key);toggle.checked=saved===null?toggle.dataset.defaultOff!=='true':saved!=='off'}catch(error){if(toggle.dataset.defaultOff==='true')toggle.checked=false}
@@ -525,7 +526,7 @@ function initBuzzerControls(){
 let alarmKey=null,alarmStarted=0,alarmLast=-Infinity;
 const completedAlarmWindows=new Set();
 function alarmRule(key,severity){
- const rules={SLUMP:[1000,5000],YAWN:[1000,3000],EYES_CLOSED:[1000,3000],BOTH_EARBUDS:[3000,Infinity],SMOKING:[3000,Infinity],FIRE_HAZARD:[1000,Infinity],PHONE_USE:[1000,Infinity],PHONE_CALL:[1000,Infinity],ONE_HAND_AWAY:[1500,Infinity],ONE_HAND_RAISED:[1500,Infinity],BOTH_HANDS_AWAY:[1000,Infinity],HANDS_RAISED:[1000,Infinity],CHEST:[1000,Infinity]};
+ const rules={SEATBELT:[1000,3000],SLUMP:[1000,5000],YAWN:[1000,3000],EYES_CLOSED:[1000,3000],BOTH_EARBUDS:[3000,Infinity],SMOKING:[3000,Infinity],FIRE_HAZARD:[1000,Infinity],PHONE_USE:[1000,Infinity],PHONE_CALL:[1000,Infinity],ONE_HAND_AWAY:[1500,Infinity],ONE_HAND_RAISED:[1500,Infinity],BOTH_HANDS_AWAY:[1000,Infinity],HANDS_RAISED:[1000,Infinity],CHEST:[1000,Infinity]};
  return rules[key]||[severity==='CRITICAL'?1000:2200,Infinity];
 }
 function playPattern(){
@@ -713,6 +714,9 @@ updateHeaderClock();setInterval(updateHeaderClock,1000);
         const phoneReady = String(d.object_detection || '').startsWith('Ready');
         const phoneDetected = objects.some(item => item && item.label === 'cell phone') || (d.active_alerts || []).some(item => item.code === 'PHONE_USE');
         text('livePhone', !d.running || stale || !phoneReady ? 'Unknown' : phoneDetected ? 'Detected' : 'Not detected');
+        const belt=tracked&&d.advanced?.custom_model?d.advanced.seatbelt_fastened:null;
+        text('liveSeatbelt',belt===true?'Appears fastened':belt===false?'Possible unfastened':'Unknown · show torso');
+        if(el('liveSeatbelt'))el('liveSeatbelt').style.color=belt===false?'#b23b38':belt===true?'#176947':'';
         const scene=d.scene_hazards;
         const sceneText=(key)=>!d.running||stale||!scene||scene[key]==null?'Unknown':scene[key]?(scene.source==='AI'?'Possible '+key:'Visual cue detected'):scene.source==='AI'?'Not detected':'No cue (fallback)';
         text('liveSmoke',sceneText('smoke'));

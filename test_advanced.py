@@ -9,6 +9,23 @@ C=dict(gaze=.5,eye_rub=False,torso=[0,-.5,1],eating=False,smoking=None,seatbelt=
 class AdvancedTest(unittest.TestCase):
     def setUp(self):self.a=Advanced();self.s=Signals(face_valid=True)
     def frame(self,t,d=None,c=None,brightness=90,blur=100,custom=False):return self.a.update(t,d or sample(),c or C,brightness,blur,self.s,custom)
+    def test_seatbelt_warning_after_two_seconds_and_clears(self):
+        for i in range(20):
+            r,alerts=self.frame(i*.1,c={**C,'seatbelt':False},custom=True)
+            self.assertNotIn('SEATBELT',[a['code'] for a in alerts])
+        r,alerts=self.frame(2,c={**C,'seatbelt':False},custom=True)
+        self.assertIn('SEATBELT',[a['code'] for a in alerts])
+        r,alerts=self.frame(2.1,c={**C,'seatbelt':True},custom=True)
+        self.assertIs(r['seatbelt_fastened'],True)
+        self.assertNotIn('SEATBELT',[a['code'] for a in alerts])
+    def test_seatbelt_unknown_when_stale_or_dark(self):
+        for i in range(25):
+            r,alerts=self.frame(i*.1,c={**C,'seatbelt':False},custom=True,brightness=10)
+            self.assertIsNone(r['seatbelt_fastened'])
+            self.assertNotIn('SEATBELT',[a['code'] for a in alerts])
+        r,alerts=self.frame(2.5,c={**C,'seatbelt':False},custom=False)
+        self.assertIsNone(r['seatbelt_fastened'])
+        self.assertNotIn('SEATBELT',[a['code'] for a in alerts])
     def test_scope(self):self.assertEqual(sum(map(len,FEATURES.values())),31)
     def test_blink_and_gap(self):
         self.frame(0);self.frame(.1,sample(ear=.1));self.frame(.2,sample(ear=.1));r,_=self.frame(.4);self.assertEqual(r['blink_frequency_60s'],1);self.assertEqual(r['last_blink_ms'],300)

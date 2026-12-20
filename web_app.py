@@ -40,7 +40,7 @@ from performance_log import append_performance_sample
 
 ROOT=Path(__file__).resolve().parent
 TOKEN=secrets.token_urlsafe(24)
-BUILD='T3-02-THIRD-EYE-R20-EXPERIMENTAL-CRASH-SOS'
+BUILD='T3-02-THIRD-EYE-R21-SEATBELT-WARNING'
 
 def collect_action_alerts(behaviour, objects, raised_hands=0, near_chest=False, both_earbuds=False):
     alerts=list(behaviour['alerts'])
@@ -464,8 +464,6 @@ class Monitor:
                             label=event_labels.get(alert.get('code'))
                             if label and label not in data['observed_actions']:data['observed_actions'].append(label)
                         # Add model-confirmed events to the session counter only when their state is observed.
-                        if data['advanced'].get('seatbelt_fastened') is False and 'Seat belt warning' not in data['observed_actions']:
-                            data['observed_actions'].append('Seat belt warning')
                         if data['advanced'].get('slump') is True and 'Driver slump' not in data['observed_actions']:
                             data['observed_actions'].append('Driver slump')
                         if isinstance(data['advanced'].get('fatigue_score'),(int,float)) and data['advanced']['fatigue_score']>=35 and 'Fatigue score elevated' not in data['observed_actions']:
