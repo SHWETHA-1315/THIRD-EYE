@@ -7,3 +7,5 @@ ultralytics>=8.4,<9
 pyserial>=3.5,<4
 
 psutil>=5.8,<8
+
+onnxruntime>=1.20,<2

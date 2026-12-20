@@ -8,14 +8,24 @@ THIRD EYE is a Windows desktop proof of concept that analyses a live camera feed
 
 ## Latest paired release
 
-R25 restores the original trained earbud checkpoint input resolution (960), full-frame inference with head-context crop fallback, CPU fallback for incompatible CUDA, independent single/dual confirmation and an explicit earbud warning. The private model file remains outside Git; copy models/earbud-best.pt from the supplied dashboard ZIP. Run CHECK_EARBUD_MODEL.cmd to verify model load/inference, or CHECK_EARBUD_MODEL.cmd --image "path-to-photo.jpg" for a real image diagnostic. Two independent positive frames are required for a driver earbud warning. Camera accuracy must be tested on actual footage; no guarantee.
+R25 restores the original trained earbud checkpoint input resolution (960), full-frame inference with head-context crop fallback, CPU fallback for incompatible CUDA, independent single/dual confirmation and an explicit earbud warning. The original user-approved earbud checkpoint is included as binary fragments in Git and is automatically reconstructed and checked against its SHA256. No training photographs or dataset are included. Run CHECK_EARBUD_MODEL.cmd to verify model load/inference, or CHECK_EARBUD_MODEL.cmd --image "path-to-photo.jpg" for a real image diagnostic. Two independent positive frames are required for a driver earbud warning. Camera accuracy must be tested on actual footage; no guarantee.
 
 R24/R21 adds outgoing COM-port discovery, PING-only retries, explicit paired-laptop selection, per-ear cropped inference, independent fire and smoke notifications, and continuous in-session location updates for opt-in SOS. SMS contains the reason, available recent Maps location and call request status; if location is unavailable the reason still goes out, without invented coordinates. Real hardware validation remains necessary.
 
 - Dashboard: R25 (R24 relay/hazards and R23 seat-belt pipeline preserved), including seat-belt warning and the optional four-class directional seat-belt training pipeline (both diagonal directions, no belt, unknown). The custom ONNX model must be trained and validated before use; the existing community model is the fallback. See [SEATBELT_R23_TRAINING.md](SEATBELT_R23_TRAINING.md).
 - Android: R21 Relay, including accelerometer/gyroscope evidence for the experimental crash-SOS protocol. Download the signed debug APK from the **THIRD-EYE-Relay-APK** artifact on the [GitHub Actions build page](https://github.com/SHWETHA-1315/THIRD-EYE/actions/workflows/build-relay.yml). Extract the artifact archive before installing. Existing installations signed with another debug key may require uninstalling first (settings are erased).
-- Start the dashboard on Windows with `RUN_WEBSITE.cmd` after obtaining the core models. Keep model weights, private recordings and contact data out of Git. A clean source clone does not contain all weights.
+- Start the dashboard on Windows with `RUN_WEBSITE.cmd`. Dependencies and pinned models are installed automatically. First run needs internet; subsequent verified runs work offline. No ZIP extraction or Apache server is needed. Keep training images, private recordings, contact data and additional custom checkpoints out of Git.
 - Automated checks cover mocked/synthetic crash fusion, relay readiness, emergency packets, seat-belt classification logic, dashboard alerts, and the Android build/signature. They do not exercise real sensors, road crashes, calls or SMS delivery.
+
+## Quick start (Windows PowerShell)
+
+```powershell
+cd "$env:USERPROFILE\THIRD-EYE"
+git pull origin main
+.\RUN_WEBSITE.cmd
+```
+
+For a new installation, clone this repository first. Install 64-bit Python 3.12 if no supported Python is present. The launcher opens a new local URL. Optional model download failures are reported rather than silently claimed as working.
 
 ## 1. Theme and problem
 
