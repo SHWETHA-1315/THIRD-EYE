@@ -1,10 +1,17 @@
-# THIRD EYE — Road Safety PoC (R20)
+# THIRD EYE — Road Safety PoC (R23 Dashboard + R20 Relay)
 
 **Offline-first, camera-based driver monitoring and experimental crash-alert prototype.**
 
 THIRD EYE is a Windows desktop proof of concept that analyses a live camera feed for visual indicators associated with driver fatigue and distraction. It presents monitoring metrics and warnings locally. An optional Android relay communicates with the desktop over Bluetooth/serial and can send a trusted-contact call/SMS workflow when the relevant feature is explicitly armed and the phone is configured.
 
 > **Prototype status and safety:** THIRD EYE is a student research prototype, not a certified driver-assistance, crash-detection, medical, or emergency-response system. Do not rely on it while driving or in a real emergency. Its crash SOS path is experimental and has no established real-world detection accuracy, sensitivity, response-time guarantee, or delivery guarantee. Demonstrations and tests must be performed while stationary, with consenting contacts and simulated/recorded inputs.
+
+## Latest paired release
+
+- Dashboard: R23, including seat-belt warning and the optional four-class directional seat-belt training pipeline (both diagonal directions, no belt, unknown). The custom ONNX model must be trained and validated before use; the existing community model is the fallback. See [SEATBELT_R23_TRAINING.md](SEATBELT_R23_TRAINING.md).
+- Android: R20 Relay, including accelerometer/gyroscope evidence for the experimental crash-SOS protocol. Download the signed debug APK from the **THIRD-EYE-Relay-APK** artifact on the [GitHub Actions build page](https://github.com/SHWETHA-1315/THIRD-EYE/actions/workflows/build-relay.yml). Extract the artifact archive before installing. Existing installations signed with another debug key may require uninstalling first (settings are erased).
+- Start the dashboard on Windows with `RUN_WEBSITE.cmd` after obtaining the core models. Keep model weights, private recordings and contact data out of Git. A clean source clone does not contain all weights.
+- Automated checks cover mocked/synthetic crash fusion, relay readiness, emergency packets, seat-belt classification logic, dashboard alerts, and the Android build/signature. They do not exercise real sensors, road crashes, calls or SMS delivery.
 
 ## 1. Theme and problem
 
@@ -113,7 +120,7 @@ More implementation details: [CRASH_SOS_R20.md](CRASH_SOS_R20.md), [ACTION_RULES
 
 1. Read [relay-android-source/README.md](relay-android-source/README.md).
 2. Build using `BUILD_RELAY_APP.cmd` on a Windows machine with the required Android build tools.
-3. Install the generated APK on a test phone.
+3. Install the generated APK on a test phone, or use the signed debug APK artifact from GitHub Actions (see Latest paired release).
 4. Pair the phone with the laptop; select the outgoing COM port in the dashboard.
 5. Configure a consenting trusted contact and grant only the permissions required for the test.
 6. For R20 experimental Crash SOS, follow [CRASH_SOS_R20.md](CRASH_SOS_R20.md) and explicitly arm the feature. Old relay APKs do not support the R20 crash-SOS protocol.
