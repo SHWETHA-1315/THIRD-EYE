@@ -13,7 +13,7 @@ if not exist "%~dp0gradle\wrapper\gradle-wrapper.jar" (
 )
 if not defined ANDROID_HOME if exist "%LOCALAPPDATA%\Android\Sdk" set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
 if not defined JAVA_HOME if exist "C:\Program Files\Android\Android Studio\jbr\bin\java.exe" set "JAVA_HOME=C:\Program Files\Android\Android Studio\jbr"
-echo Building R16 Relay. Internet may be required for Gradle and dependencies.
+echo Building R21 Relay. Internet may be required for Gradle and dependencies.
 call "%~dp0gradlew.bat" --no-daemon :app:assembleDebug --stacktrace > "%~dp0BUILD_RELAY_LOG.txt" 2>&1
 if errorlevel 1 (
  type "%~dp0BUILD_RELAY_LOG.txt"

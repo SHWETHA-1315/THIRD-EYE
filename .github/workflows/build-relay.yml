@@ -9,6 +9,11 @@ on:
       - '**.js'
       - 'static/**'
       - '.github/workflows/build-relay.yml'
+      - 'README.md'
+      - '**.cmd'
+      - 'requirements.txt'
+      - 'models/**'
+      - 'model-assets/**'
 permissions:
   contents: read
 jobs:
@@ -59,3 +64,40 @@ jobs:
           name: THIRD-EYE-Relay-APK
           path: apk-output/THIRD-EYE-Relay.apk
           if-no-files-found: error
+
+  publish:
+    needs: [dashboard-checks, build]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: third-eye-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: THIRD-EYE-Relay-APK
+          path: release-files
+      - name: Package source and checksums
+        run: |
+          git archive --format=zip --prefix=THIRD-EYE/ --output=release-files/THIRD-EYE-Source.zip HEAD
+          cd release-files
+          sha256sum THIRD-EYE-Relay.apk THIRD-EYE-Source.zip > SHA256SUMS.txt
+      - name: Publish verified build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo "Skipping superseded commit."
+            exit 0
+          fi
+          tag="build-${GITHUB_SHA:0:12}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release-files/* --clobber
+            gh release edit "$tag" --latest
+          else
+            gh release create "$tag" release-files/* --target "$GITHUB_SHA" --title "THIRD EYE — verified PoC build ${GITHUB_SHA:0:12}" --notes "Automated dashboard mock checks, Android unit tests and debug APK signature verification passed. Source ZIP requires initial internet setup. Research prototype; no real-road or emergency-delivery validation implied." --latest
+          fi
