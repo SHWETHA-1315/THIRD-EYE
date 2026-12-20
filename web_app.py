@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from engine import Engine
 from risk import Risk
 from seatbelt import driver_torso_region
+from seatbelt_classifier import SeatbeltMonitor
 from advanced import Advanced, BlackBox, landmarks_cues, FEATURES, ALERTS
 from fire_smoke_model import SceneMonitor, merge_scene_alerts, MODEL_PATH as FIRE_MODEL_PATH, CUSTOM_MODEL_PATH
 from earbuds import EarbudMonitor, ear_regions
@@ -41,7 +42,7 @@ from performance_log import append_performance_sample
 
 ROOT=Path(__file__).resolve().parent
 TOKEN=secrets.token_urlsafe(24)
-BUILD='T3-02-THIRD-EYE-R22-SEATBELT-DETECTION-FIX'
+BUILD='T3-02-THIRD-EYE-R23-TRAINABLE-SEATBELT'
 
 def collect_action_alerts(behaviour, objects, raised_hands=0, near_chest=False, both_earbuds=False):
     alerts=list(behaviour['alerts'])
@@ -332,6 +333,7 @@ class Monitor:
                 detector=stack.enter_context(mp.tasks.vision.FaceLandmarker.create_from_options(opts))
                 aux=stack.enter_context(ProcessSecondaryWorker(ROOT,layout.get('aux',[])))
                 custom=stack.enter_context(BehaviourMonitor())
+                belt_monitor=stack.enter_context(SeatbeltMonitor())
                 scene_monitor=stack.enter_context(SceneMonitor())
                 crash_vision=CrashVision()
                 while not self.stop_event.is_set():
@@ -372,8 +374,9 @@ class Monitor:
                     custom.submit_interval=fps_profile.behaviour_interval
                     custom.max_age=max(1.0,fps_profile.behaviour_interval*1.5)
                     belt_region=driver_torso_region(result.face_landmarks,torso.pose_landmarks,frame.shape[1],frame.shape[0])
-                    custom_boxes,custom_fresh=custom.update(time.monotonic(),frame,belt_region)
+                    custom_boxes,custom_fresh=custom.update(time.monotonic(),frame,None if belt_monitor.installed else belt_region)
                     fresh_objects+=custom_boxes
+                    belt_state,belt_status,belt_direction,belt_ready=belt_monitor.update(time.monotonic(),frame,belt_region)
                     blur=float(cv2.Laplacian(gray,cv2.CV_64F).var())
                     gesture=self.gestures.update(elapsed,hands.hand_landmarks if brightness>=25 else [],torso.pose_landmarks if brightness>=25 else [],result.face_landmarks if brightness>=25 else [],frame.shape[1],frame.shape[0])
                     inference=(time.monotonic()-before)*1000
@@ -455,9 +458,16 @@ class Monitor:
                         data['face_quality']=quality
                         cues=landmarks_cues(result.face_landmarks,hands.hand_landmarks,torso.pose_landmarks,fresh_objects,frame.shape[1],frame.shape[0],custom_fresh=custom_fresh)
                         cues['visual_smoke']=scene['smoke']
+                        if belt_monitor.installed:
+                            cues['seatbelt']=belt_state
+                            cues['seatbelt_status']=belt_status
+                            cues['seatbelt_custom_ready']=belt_ready
                         data['advanced'],extra=self.advanced.update(elapsed,data,cues,brightness,blur,signal,custom_fresh)
                         extra=merge_scene_alerts(extra,scene)
                         data['scene_hazards']=scene
+                        data['advanced']['seatbelt_model_installed']=belt_monitor.installed
+                        data['advanced']['seatbelt_model_ready']=belt_ready
+                        data['advanced']['seatbelt_direction']=belt_direction if data['advanced']['seatbelt_fastened'] is True else None
                         data['advanced']['custom_model_error']=custom.error
                         data['advanced']['custom_model_status']=custom.status
                         # Count all explicit secondary-model events once per observed episode.

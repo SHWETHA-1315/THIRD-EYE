@@ -32,6 +32,14 @@ class AdvancedTest(unittest.TestCase):
             r,alerts=self.frame(i*.1,d,c={**C,'seatbelt':False},custom=True)
         self.assertIs(r['seatbelt_fastened'],False)
         self.assertTrue(any(a['code']=='SEATBELT' and a['object_only'] for a in alerts))
+    def test_independent_seatbelt_model_without_legacy_weights(self):
+        for i in range(25):
+            r,alerts=self.frame(i*.1,c={**C,'seatbelt':False,'seatbelt_custom_ready':True},custom=False)
+        self.assertIs(r['seatbelt_fastened'],False)
+        self.assertIn('SEATBELT',[a['code'] for a in alerts])
+        r,alerts=self.frame(2.5,c={**C,'seatbelt':False,'seatbelt_custom_ready':False},custom=True)
+        self.assertIsNone(r['seatbelt_fastened'])
+        self.assertNotIn('SEATBELT',[a['code'] for a in alerts])
     def test_scope(self):self.assertEqual(sum(map(len,FEATURES.values())),31)
     def test_blink_and_gap(self):
         self.frame(0);self.frame(.1,sample(ear=.1));self.frame(.2,sample(ear=.1));r,_=self.frame(.4);self.assertEqual(r['blink_frequency_60s'],1);self.assertEqual(r['last_blink_ms'],300)

@@ -110,7 +110,7 @@ class Advanced:
         visual_smoke=c.get('visual_smoke') if valid and not calibrating else None
         cigarette=c['smoking'] if valid and custom else None
         smoking=True if visual_smoke is True or cigarette is True else False if visual_smoke is False or cigarette is False else None
-        seatbelt=c['seatbelt'] if custom and brightness>=25 and blur>=18 and not calibrating else None
+        seatbelt=c['seatbelt'] if c.get('seatbelt_custom_ready',custom) and brightness>=25 and blur>=18 and not calibrating else None
         flags={'GAZE_AWAY':(gaze,2),'SLOW_BLINK':(valid and slow>=3,0),'HEAD_NOD':(valid and bool(self.nods) and t-self.nods[-1]<2,0),'EYE_RUB':(c['eye_rub'] if valid else None,.8),'EATING':(c['eating'] if valid else None,.7),'SMOKING':(smoking,.8),'SEATBELT':(seatbelt is False if seatbelt is not None else None,2),'POSTURE':(posture,3),'CONVERSATION':(head_away and d.get('mar',0) is not None and d['mar']>.18 and d['mar']<d['settings']['mar_threshold'],1.2),'SLUMP':(slump,.7),'CAMERA_QUALITY':(camera_bad,1)}
         active=[]
         def add(code,seconds=0):
