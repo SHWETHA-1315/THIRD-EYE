@@ -27,6 +27,29 @@ public class RelayService extends Service {
  private final ScheduledExecutorService guard=Executors.newSingleThreadScheduledExecutor();
  private PowerManager.WakeLock wake;
  private CrashMotion crashMotion;
+ private LocationManager locationManager;
+ private volatile Location latestLocation;
+ private final Object locationLock=new Object();
+ private LocationListener locationListener;
+ private boolean hasLocationPermission(){return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
+ private long ageMillis(Location location){return Math.max(0,(SystemClock.elapsedRealtimeNanos()-location.getElapsedRealtimeNanos())/1000000L);}
+ private void rememberLocation(Location location){
+  if(location==null||(Build.VERSION.SDK_INT>=31?location.isMock():location.isFromMockProvider()))return;
+  synchronized(locationLock){if(latestLocation==null||location.getElapsedRealtimeNanos()>latestLocation.getElapsedRealtimeNanos())latestLocation=new Location(location);locationLock.notifyAll();}
+ }
+ @SuppressWarnings("MissingPermission")
+ private void startLocation(){
+  if(!hasLocationPermission()||!RelayStore.prefs(this).getBoolean("auto_call_enabled",false))return;
+  locationManager=getSystemService(LocationManager.class);if(locationManager==null)return;
+  locationListener=new LocationListener(){public void onLocationChanged(Location loc){rememberLocation(loc);}public void onProviderEnabled(String p){}public void onProviderDisabled(String p){}public void onStatusChanged(String p,int status,Bundle extras){}};
+  for(String provider:locationManager.getProviders(true)){
+   if(!provider.equals(LocationManager.GPS_PROVIDER)&&!provider.equals(LocationManager.NETWORK_PROVIDER)&&!provider.equals(LocationManager.PASSIVE_PROVIDER))continue;
+   try{rememberLocation(locationManager.getLastKnownLocation(provider));locationManager.requestLocationUpdates(provider,3000L,0f,locationListener,Looper.getMainLooper());}catch(Exception e){RelayStore.log(this,"Location provider unavailable: "+provider);}
+  }
+ }
+ private String locationStatus(){Location fix=latestLocation;return fix!=null&&ageMillis(fix)<=120000L?"Recent fix available":"Waiting for location fix";}
+ private void stopLocation(){if(locationManager!=null&&locationListener!=null)try{locationManager.removeUpdates(locationListener);}catch(Exception ignored){}latestLocation=null;}
+
  private String trusted;
  private List<String> recipients;
  @Override public void onCreate(){super.onCreate();crashMotion=new CrashMotion(this);NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("relay","Bluetooth SOS relay",NotificationManager.IMPORTANCE_LOW));}
@@ -42,7 +65,7 @@ public class RelayService extends Service {
    if(Build.VERSION.SDK_INT>=29){int serviceTypes=ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED)serviceTypes|=ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;startForeground(10,notification("Waiting for laptop"),serviceTypes);}else startForeground(10,notification("Waiting for laptop"));active=true;RelayStore.prefs(this).edit().putBoolean("active",true).apply();setStatus("Waiting for laptop");
    PowerManager pm=getSystemService(PowerManager.class);wake=pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"SafeDriveRelay:Bluetooth");wake.acquire(12*60*60*1000L);
    guard.schedule(()->{RelayStore.log(this,"12-hour relay session ended. Open app to restart.");stopSelf();},12,TimeUnit.HOURS);
-   crashMotion.start();worker.execute(()->listen(bm.getAdapter()));
+   startLocation();crashMotion.start();worker.execute(()->listen(bm.getAdapter()));
   }catch(Exception e){RelayStore.log(this,"Cannot start: "+e.getMessage());RelayStore.status(this,"Stopped: "+e.getMessage());stopSelf();}
   return START_NOT_STICKY;
  }
@@ -76,7 +99,7 @@ public class RelayService extends Service {
  private String response(String id,boolean accepted,String state){JSONObject r=new JSONObject();try{r.put("v",1).put("id",id).put("accepted",accepted).put("status",state);}catch(JSONException ignored){}return r.toString();}
  private String handle(String raw){String id="";
   try{JSONObject o=new JSONObject(raw);id=o.optString("id","");if(o.optInt("v",0)!=1||!RelayRules.validId(id))return response(id,false,"INVALID_PROTOCOL");String type=o.optString("type","");
-   if("PING".equals(type)){JSONObject pong=new JSONObject(response(id,true,"CONNECTED"));pong.put("emergency_ready",emergencyReady());pong.put("relay_version",20);pong.put("motion_supported",true);pong.put("readiness_reason",readinessReason());return pong.toString();}
+   if("PING".equals(type)){JSONObject pong=new JSONObject(response(id,true,"CONNECTED"));pong.put("emergency_ready",emergencyReady());pong.put("relay_version",21);pong.put("location_status",locationStatus());pong.put("motion_supported",true);pong.put("readiness_reason",readinessReason());return pong.toString();}
    if("MOTION".equals(type)){JSONObject reply=new JSONObject(response(id,true,"MOTION"));crashMotion.put(reply);reply.put("emergency_ready",emergencyReady());return reply.toString();}
    if("STATUS".equals(type))return response(id,true,RelayStore.state(this,id));
    if(!"SOS".equals(type))return response(id,false,"UNKNOWN_TYPE");
@@ -90,27 +113,30 @@ public class RelayService extends Service {
     RelayStore.putRecord(this,id,new JSONObject().put("state","EMERGENCY_PROCESSING").put("time",now));
     String reason=RelayRules.clean(o.optString("message","Driver emergency"),120);
     String callState=placeEmergencyCall();RelayStore.log(this,"Emergency call: "+callState);RelayStore.prefs(this).edit().putString("call",callState).apply();
-    String location=locationText();String text="THIRD EYE EMERGENCY\nReason: "+reason+"\n"+location;
+    String location=locationText();String text="THIRD EYE EMERGENCY\nReason: "+reason+"\n"+location+"\nCall: "+(callState.startsWith("CALL_REQUESTED")?"requested":"not confirmed")+"\nPlease check the driver.";
     try{return queueSms(id,text,now,callState,reason,location);}catch(Exception e){RelayStore.putRecord(this,id,new JSONObject().put("state","SMS_FAILED_"+callState).put("time",now));RelayStore.prefs(this).edit().putString("sms","SMS failed: "+e.getClass().getSimpleName()).apply();return response(id,false,"SMS_FAILED_"+callState);}
    }
   }catch(Exception e){RelayStore.log(this,"Rejected message: "+e.getClass().getSimpleName());return response(id,false,"INVALID_MESSAGE");}
  }
- @SuppressWarnings("deprecation")
+ @SuppressWarnings("MissingPermission")
  private String locationText(){
-  if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED&&checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED)return "GPS: permission not granted";
-  try{LocationManager lm=(LocationManager)getSystemService(LOCATION_SERVICE);if(lm==null)return "GPS: unavailable";Location best=null;long now=System.currentTimeMillis();
-   for(String provider:lm.getProviders(true)){try{Location loc=lm.getLastKnownLocation(provider);if(loc!=null&&(best==null||loc.getTime()>best.getTime()))best=loc;}catch(SecurityException ignored){}}
-   if(best==null||now-best.getTime()>2*60*1000L){
-    String provider=lm.isProviderEnabled(LocationManager.GPS_PROVIDER)?LocationManager.GPS_PROVIDER:LocationManager.NETWORK_PROVIDER;
-    java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);java.util.concurrent.atomic.AtomicReference<Location> fresh=new java.util.concurrent.atomic.AtomicReference<>();
-    LocationListener listener=new LocationListener(){public void onLocationChanged(Location location){fresh.set(location);latch.countDown();}public void onProviderEnabled(String p){}public void onProviderDisabled(String p){latch.countDown();}public void onStatusChanged(String p,int status,Bundle extras){}};
-    try{lm.requestSingleUpdate(provider,listener,Looper.getMainLooper());latch.await(2500,TimeUnit.MILLISECONDS);}catch(Exception ignored){}finally{try{lm.removeUpdates(listener);}catch(Exception ignored){}}
-    Location updated=fresh.get();if(updated!=null&&(best==null||updated.getTime()>best.getTime()))best=updated;
+  if(!hasLocationPermission())return "Location unavailable: permission not granted";
+  try{
+   LocationManager lm=getSystemService(LocationManager.class);
+   if(lm==null)return "Location unavailable: no location service";
+   for(String provider:lm.getProviders(true))try{rememberLocation(lm.getLastKnownLocation(provider));}catch(Exception ignored){}
+   long deadline=SystemClock.elapsedRealtime()+8000L;
+   synchronized(locationLock){
+    while(active&&(latestLocation==null||ageMillis(latestLocation)>120000L)&&SystemClock.elapsedRealtime()<deadline){
+     locationLock.wait(Math.max(1,deadline-SystemClock.elapsedRealtime()));
+    }
    }
-   if(best==null||now-best.getTime()>5*60*1000L)return "GPS: no recent fix available";
+   Location best=latestLocation;
+   if(best==null||ageMillis(best)>300000L)return "Location unavailable: no recent GPS/network fix";
    String link=String.format(Locale.US,"https://maps.google.com/?q=%.6f,%.6f",best.getLatitude(),best.getLongitude());
-   String result="Location (phone, "+Math.max(0,(System.currentTimeMillis()-best.getTime())/1000)+"s old): "+link;RelayStore.prefs(this).edit().putString("lastLocation",result).apply();return result;
-  }catch(Exception e){return "GPS: unavailable ("+e.getClass().getSimpleName()+")";}
+   return "Phone location (estimated, "+(ageMillis(best)/1000)+"s old): "+link;
+  }catch(InterruptedException e){Thread.currentThread().interrupt();return "Location unavailable: request interrupted";}
+  catch(Exception e){return "Location unavailable: "+e.getClass().getSimpleName();}
  }
  private String queueSms(String id,String message,long now,String callState,String reason,String location)throws JSONException{
   if(checkSelfPermission(Manifest.permission.SEND_SMS)!=PackageManager.PERMISSION_GRANTED)throw new SecurityException("SMS permission required");
@@ -139,6 +165,8 @@ public class RelayService extends Service {
   if(checkSelfPermission(Manifest.permission.SEND_SMS)!=PackageManager.PERMISSION_GRANTED)return "Allow SMS permission on the relay app";
   if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED&&checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED)return "Allow Location permission on the relay app";
   if(recipients==null||recipients.isEmpty())return "Save a primary trusted contact";
+  int sub=SubscriptionManager.getDefaultSmsSubscriptionId();if(sub<0||sub==SubscriptionManager.DEFAULT_SUBSCRIPTION_ID)return "Set a default SMS SIM in Android settings";
+  LocationManager lm=getSystemService(LocationManager.class);if(lm==null||!(lm.isProviderEnabled(LocationManager.GPS_PROVIDER)||lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)))return "Turn on phone Location / GPS";
   return "Emergency call + GPS SMS ready";
  }
  private boolean emergencyReady(){return readinessReason().equals("Emergency call + GPS SMS ready");}
@@ -150,6 +178,6 @@ public class RelayService extends Service {
   try{TelecomManager telecom=getSystemService(TelecomManager.class);if(telecom==null)return "TELECOM_UNAVAILABLE";telecom.placeCall(Uri.fromParts("tel",recipients.get(0),null),new Bundle());return "CALL_REQUESTED_TO_PRIMARY_CONTACT";}catch(Exception e){return "CALL_FAILED_"+e.getClass().getSimpleName();}
  }
  private static void close(Closeable c){try{if(c!=null)c.close();}catch(IOException ignored){}}
- @Override public void onDestroy(){active=false;if(crashMotion!=null)crashMotion.stop();close(client);close(server);worker.shutdownNow();guard.shutdownNow();if(wake!=null&&wake.isHeld())wake.release();RelayStore.prefs(this).edit().putBoolean("active",false).apply();String s=RelayStore.prefs(this).getString("status","");if(!s.startsWith("Bluetooth stopped")&&!s.startsWith("Stopped:"))RelayStore.status(this,"Relay stopped");stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+ @Override public void onDestroy(){active=false;stopLocation();synchronized(locationLock){locationLock.notifyAll();}if(crashMotion!=null)crashMotion.stop();close(client);close(server);worker.shutdownNow();guard.shutdownNow();if(wake!=null&&wake.isHeld())wake.release();RelayStore.prefs(this).edit().putBoolean("active",false).apply();String s=RelayStore.prefs(this).getString("status","");if(!s.startsWith("Bluetooth stopped")&&!s.startsWith("Stopped:"))RelayStore.status(this,"Relay stopped");stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
  @Override public IBinder onBind(Intent intent){return null;}
 }

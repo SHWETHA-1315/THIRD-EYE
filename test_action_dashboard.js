@@ -39,3 +39,11 @@ assert.equal(nodes.popupTitle.textContent,'SMOKE REMINDER');assert.equal(nodes.a
 run({running:true,stage:'CALIBRATING',calibrating:true,active_alerts:[{code:'FIRE_HAZARD',severity:'CRITICAL',object_only:true,message:'Possible fire'}]});
 assert.equal(nodes.popupTitle.textContent,'FIRE WARNING');assert.equal(nodes.actionPopup.hidden,false);count++;
 console.log(count+' popup, status, region-coordinate and sound scheduling checks passed');
+
+run({running:true,stage:'UNAVAILABLE',scene_hazards:{smoke:true,fire:true},active_alerts:[
+ {code:'SMOKING',severity:'WARNING',object_only:true,message:'Possible smoke'},
+ {code:'FIRE_HAZARD',severity:'CRITICAL',object_only:true,message:'Possible fire'}]});
+assert(!nodes.fireDetectorPopup.hidden);assert(!nodes.smokeDetectorPopup.hidden);
+assert.equal(nodes.fireDetectorMessage.textContent,'Possible fire');assert.equal(nodes.smokeDetectorMessage.textContent,'Possible smoke');
+run({running:false});assert(nodes.fireDetectorPopup.hidden);assert(nodes.smokeDetectorPopup.hidden);
+console.log('Independent simultaneous fire/smoke popup checks passed');

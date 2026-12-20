@@ -78,7 +78,7 @@ class BluetoothRelay:
                 raise UnknownOutcome("Bluetooth interrupted; phone may have received id " + packet["id"]) from exc
 
     def ping(self) -> dict:
-        return self._request({"v": 1, "type": "PING", "id": uuid.uuid4().hex})
+        return self._request({"v": 1, "type": "PING", "id": uuid.uuid4().hex}, timeout=5)
 
     def motion(self) -> dict:
         return self._request({"v": 1, "type": "MOTION", "id": uuid.uuid4().hex}, timeout=1.5)
@@ -97,7 +97,7 @@ class BluetoothRelay:
         self._validate_id(alert_id)
         message = "".join(" " if ord(c) < 32 else c for c in str(message)).strip()[:120]
         LOG.info("Sending SOS id=%s", alert_id)
-        return self._request({"v": 1, "type": "SOS", "id": alert_id, "message": message, "call": bool(call)})
+        return self._request({"v": 1, "type": "SOS", "id": alert_id, "message": message, "call": bool(call)}, timeout=25)
 
 class AlertBridge:
     """Nonblocking hook for an existing detection loop; does not perform detection.

@@ -17,7 +17,19 @@ class PhoneLink:
  def _connect(self,port,generation):
   r=BluetoothRelay(port,timeout=12)
   try:
-   reply=r.ping()
+   # Retry only a harmless PING; SOS is never retried automatically.
+   last=None
+   for attempt in range(3):
+    try:
+     reply=r.ping()
+     if not (reply.get('accepted') and reply.get('status')=='CONNECTED'):raise RuntimeError(str(reply))
+     break
+    except Exception as exc:
+     last=exc;r.close()
+     with self.lock:
+      if generation!=self.generation:return
+     if attempt==2:raise last
+     time.sleep(.7)
    if not (reply.get('accepted') and reply.get('status')=='CONNECTED'):raise RuntimeError(str(reply))
    with self.lock:
     if generation!=self.generation:r.close();return
@@ -28,14 +40,14 @@ class PhoneLink:
   except Exception as exc:
    r.close()
    with self.lock:
-    if generation==self.generation:self.status='Disconnected';self.detail=str(exc)
+    if generation==self.generation:self.status='Disconnected';self.detail='No Relay reply. Select this phone’s outgoing COM port; start Relay and select this laptop. '+str(exc)
   finally:
    with self.lock:
     if generation==self.generation:self.busy=False
  @staticmethod
  def readiness_detail(reply):
-  if reply.get('emergency_ready') is True:return 'Emergency call + GPS SMS ready'
-  if 'emergency_ready' not in reply:return 'Older phone app: install R16 Relay APK (or compatible R15) first'
+  if reply.get('emergency_ready') is True:return 'Emergency call + GPS SMS ready'+(' · '+str(reply['location_status']) if reply.get('location_status') else '')
+  if 'emergency_ready' not in reply:return 'Older phone app: install latest Relay APK first'
   return str(reply.get('readiness_reason') or 'On phone: Stop relay, enable automatic call, save trusted contact, allow Phone/SMS/Location, then Start relay.')
  def refresh_readiness(self):
   # PING does not send SMS or make a call. Recheck on every arm request.

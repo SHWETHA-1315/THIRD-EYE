@@ -1,4 +1,4 @@
-# THIRD EYE — Road Safety PoC (R23 Dashboard + R20 Relay)
+# THIRD EYE — Road Safety PoC (R24 Dashboard + R21 Relay)
 
 **Offline-first, camera-based driver monitoring and experimental crash-alert prototype.**
 
@@ -8,8 +8,10 @@ THIRD EYE is a Windows desktop proof of concept that analyses a live camera feed
 
 ## Latest paired release
 
-- Dashboard: R23, including seat-belt warning and the optional four-class directional seat-belt training pipeline (both diagonal directions, no belt, unknown). The custom ONNX model must be trained and validated before use; the existing community model is the fallback. See [SEATBELT_R23_TRAINING.md](SEATBELT_R23_TRAINING.md).
-- Android: R20 Relay, including accelerometer/gyroscope evidence for the experimental crash-SOS protocol. Download the signed debug APK from the **THIRD-EYE-Relay-APK** artifact on the [GitHub Actions build page](https://github.com/SHWETHA-1315/THIRD-EYE/actions/workflows/build-relay.yml). Extract the artifact archive before installing. Existing installations signed with another debug key may require uninstalling first (settings are erased).
+R24/R21 adds outgoing COM-port discovery, PING-only retries, explicit paired-laptop selection, per-ear cropped inference, independent fire and smoke notifications, and continuous in-session location updates for opt-in SOS. SMS contains the reason, available recent Maps location and call request status; if location is unavailable the reason still goes out, without invented coordinates. Real hardware validation remains necessary.
+
+- Dashboard: R24 (R23 seat-belt pipeline preserved), including seat-belt warning and the optional four-class directional seat-belt training pipeline (both diagonal directions, no belt, unknown). The custom ONNX model must be trained and validated before use; the existing community model is the fallback. See [SEATBELT_R23_TRAINING.md](SEATBELT_R23_TRAINING.md).
+- Android: R21 Relay, including accelerometer/gyroscope evidence for the experimental crash-SOS protocol. Download the signed debug APK from the **THIRD-EYE-Relay-APK** artifact on the [GitHub Actions build page](https://github.com/SHWETHA-1315/THIRD-EYE/actions/workflows/build-relay.yml). Extract the artifact archive before installing. Existing installations signed with another debug key may require uninstalling first (settings are erased).
 - Start the dashboard on Windows with `RUN_WEBSITE.cmd` after obtaining the core models. Keep model weights, private recordings and contact data out of Git. A clean source clone does not contain all weights.
 - Automated checks cover mocked/synthetic crash fusion, relay readiness, emergency packets, seat-belt classification logic, dashboard alerts, and the Android build/signature. They do not exercise real sensors, road crashes, calls or SMS delivery.
 
@@ -252,3 +254,4 @@ Replace the rows with the real team roster and actual work split. Remove unused 
 ## Safety, privacy and responsible use
 
 Use only with informed consent. Avoid storing or publishing identifiable camera footage, face embeddings, phone numbers, GPS traces or emergency-contact details. Keep credentials and personal data out of Git. This PoC is not certified for deployment in a moving vehicle and must not replace safe driving practices, certified safety equipment or emergency services.
+

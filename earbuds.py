@@ -13,13 +13,13 @@ def ear_regions(face, shape):
     height, width = shape[:2]
     left, right = sorted((face[234], face[454]), key=lambda p:p.x)
     span = (right.x-left.x)*width
-    if span < 50:
+    if span < 32:
         return None
     regions=[]
     for side, p in ((-1,left),(1,right)):
         x=p.x*width+side*.10*span
         y=p.y*height-.03*span
-        half=.28*span
+        half=.34*span
         x1,y1=max(0,int(x-half)),max(0,int(y-half))
         x2,y2=min(width,int(x+half)),min(height,int(y+half))
         regions.append((x1,y1,x2,y2) if x2-x1>15 and y2-y1>15 else None)
@@ -54,6 +54,7 @@ class EarbudMonitor:
         self.submit_interval=.30
         self.last_at=0
         self.streak=0
+        self.side_streak=[0,0]
         self.sides=[False,False]
         self.status='Starting trained earbud model'
 
@@ -66,13 +67,18 @@ class EarbudMonitor:
             self.device=configure_torch()
             from ultralytics import YOLO
             self.model=Detector(MODEL_PATH,self.device,YOLO(str(MODEL_PATH)))
-        # Ultralytics expects BGR arrays; camera provides RGB.
-        bgr=np.ascontiguousarray(frame[:,:,::-1])
+        # Crop each ear independently: small earbuds are easily lost in full-frame resize.
         inference_begin=time.monotonic()
-        result=self.model.predict(source=bgr,imgsz=640,conf=.25,verbose=False,device=self.device,half=use_half(self.device))[0]
-        boxes=result.boxes.xyxy.cpu().tolist()
+        sides=[False,False]
+        for i,region in enumerate(regions):
+            if region is None: continue
+            x1,y1,x2,y2=region
+            crop=np.ascontiguousarray(frame[y1:y2,x1:x2,::-1])
+            if min(crop.shape[:2])<16: continue
+            result=self.model.predict(source=crop,imgsz=640,conf=.25,verbose=False,device=self.device,half=use_half(self.device))[0]
+            sides[i]=len(result.boxes)>0
         self.inference_ms=round((time.monotonic()-inference_begin)*1000,1)
-        return classify_boxes(boxes,regions)
+        return sides
 
     def update(self,now,rgb,regions,frontal=True):
         if not MODEL_PATH.is_file():
@@ -82,6 +88,7 @@ class EarbudMonitor:
         if not visible:
             if self.last_visible: self.epoch+=1
             self.streak=0
+            self.side_streak=[0,0]
             self.sides=[False,False]
         self.last_visible=visible
         if self.pending is not None and self.pending.done():
@@ -90,13 +97,17 @@ class EarbudMonitor:
             except Exception as e:
                 self.status='Earbud detector offline: '+str(e)
                 self.streak=0
+                self.side_streak=[0,0]
+                self.sides=[False,False]
                 return False
             if visible and self.job_epoch==self.epoch and now-self.last_submit<=MAX_AGE:
                 self.sides=sides
-                self.streak=self.streak+1 if any(sides) else 0
+                self.side_streak=[n+1 if hit else 0 for n,hit in zip(self.side_streak,sides)]
+                self.streak=min(self.side_streak)
                 self.last_at=now
         if now-self.last_at>MAX_AGE:
             self.streak=0
+            self.side_streak=[0,0]
             self.sides=[False,False]
         if visible and self.pending is None and now-self.last_submit>=self.submit_interval and not self.status.startswith('Earbud detector offline'):
             self.last_submit=now
@@ -108,9 +119,11 @@ class EarbudMonitor:
         elif self.model is None:
             self.status='Loading trained earbud model'
         elif self.streak>=2:
-            self.status='Earbud detected: do not wear AirPods during driving'
+            self.status='Both earbuds detected — remove before driving'
+        elif max(self.side_streak)>=2:
+            self.status='Single earbud detected'
         elif any(self.sides):
-            self.status='One side: possible earbud detected'
+            self.status='Possible earbud — confirming'
         else:
             self.status='Scanning; no confirmed earbud detection'
         return visible and self.streak>=2

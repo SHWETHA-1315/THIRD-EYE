@@ -42,7 +42,7 @@ from performance_log import append_performance_sample
 
 ROOT=Path(__file__).resolve().parent
 TOKEN=secrets.token_urlsafe(24)
-BUILD='T3-02-THIRD-EYE-R23-TRAINABLE-SEATBELT'
+BUILD='T3-02-THIRD-EYE-R24-RELAY-HAZARDS'
 
 def collect_action_alerts(behaviour, objects, raised_hands=0, near_chest=False, both_earbuds=False):
     alerts=list(behaviour['alerts'])
@@ -408,7 +408,7 @@ class Monitor:
                             # Conservative disagreement flag, not a reliable sunglasses detector.
                             if ear<threshold*.75 and blink<.15: quality='EYE STATE UNCERTAIN - check obstruction / glasses'
                     if blur<18: quality='IMAGE TOO BLURRY - monitoring uncertain'
-                    regions=ear_regions(result.face_landmarks[0],frame.shape) if quality=='TRACKED' else None
+                    regions=ear_regions(result.face_landmarks[0],frame.shape) if result.face_landmarks and brightness>=25 and blur>=18 else None
                     earbuds.submit_interval=fps_profile.earbud_interval
                     both_earbuds=earbuds.update(time.monotonic(),rgb,regions, frontal=bool(pose and abs(pose[0])<18))
                     raised_hands=0
@@ -620,6 +620,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/api/model-status':
             ready=verified(MODEL_PATH)
             return self.send(200,{'available':ready,'status':'Verified SafeDrive weights present; start monitoring to load' if ready else 'Missing or invalid SafeDrive weights: run DOWNLOAD_DRIVER_MODEL.cmd','fire_model_present':(FIRE_MODEL_PATH.is_file() or CUSTOM_MODEL_PATH.is_file())})
+        if self.path=='/api/phone/ports':
+            if self.headers.get('X-Session-Token')!=TOKEN: return self.send(403,{'error':'Request rejected'})
+            try:
+                from serial.tools import list_ports
+                ports=[{'port':p.device,'description':p.description} for p in list_ports.comports() if p.device.upper().startswith('COM')]
+                return self.send(200,{'ports':ports})
+            except Exception as exc:
+                return self.send(200,{'ports':[],'error':str(exc)})
         if self.path=='/api/status': return self.send(200,monitor.snapshot())
         if self.path.split('?')[0]=='/frame.jpg':
             with monitor.lock:

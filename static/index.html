@@ -75,6 +75,10 @@
             <div id="popupExtras"></div>
           </div>
         </div>
+        <div class="hazard-notices" aria-live="polite">
+          <div id="fireDetectorPopup" class="hazard-notice fire" hidden><strong>FIRE DETECTOR · CRITICAL</strong><span id="fireDetectorMessage"></span></div>
+          <div id="smokeDetectorPopup" class="hazard-notice smoke" hidden><strong>SMOKE DETECTOR · WARNING</strong><span id="smokeDetectorMessage"></span></div>
+        </div>
         <div class="camera-status-line">
           <div class="condition-strip"><div><span>DRIVER CONDITION</span><strong class="condition-pill" id="stage">Monitoring off</strong></div><div><span>WARNING STATUS</span><strong class="condition-pill" id="cameraWarning">Not monitoring</strong></div></div><i hidden class="dot" id="dot"></i><small id="message" class="status-detail">Start monitoring for a reading.</small>
           <span id="faceMessage" class="face-message">Face not visible. Camera is off.</span>
@@ -175,7 +179,7 @@
           <div class="relay-summary"><span>Serial / COM port connection</span><strong id="relayStatusSummary">Not connected</strong></div>
           <label class="inline-switch relay-summary-switch"><input type="checkbox" id="relayArmSummary"><span class="switch-track" aria-hidden="true"></span><span>Emergency call + GPS SMS (chest 10s only)</span></label>
           <p class="notice">Chest emergency: gesture held 10 seconds. The phone requests a call and sends an SMS with the reason and available Google Maps location to the primary trusted contact. Other detections remain local alarms unless separately armed below.</p>
-          <div class="notice danger-note" id="crashPanel"><strong>Crash SOS · Experimental</strong><p id="crashStatus" role="status">Off. R20 Relay and live camera required.</p><label class="inline-switch"><input type="checkbox" id="crashArm"><span class="switch-track" aria-hidden="true"></span><span>Arm crash SOS (mounted phone + camera)</span></label><p>Possible impact triggers a 10-second cancellation window, then one call + GPS SMS. Not a certified crash detector.</p><button class="btn btn-outline" id="crashCancel" type="button" hidden>Cancel crash SOS</button></div>
+          <div class="notice danger-note" id="crashPanel"><strong>Crash SOS · Experimental</strong><p id="crashStatus" role="status">Off. Latest Relay and live camera required.</p><label class="inline-switch"><input type="checkbox" id="crashArm"><span class="switch-track" aria-hidden="true"></span><span>Arm crash SOS (mounted phone + camera)</span></label><p>Possible impact triggers a 10-second cancellation window, then one call + GPS SMS. Not a certified crash detector.</p><button class="btn btn-outline" id="crashCancel" type="button" hidden>Cancel crash SOS</button></div>
         </section>
       </div>
 
@@ -318,7 +322,7 @@
   <dialog id="relayDialog" class="app-dialog">
     <div class="dialog-head"><div><span class="eyebrow">BLUETOOTH / SERIAL RELAY</span><h2>Relay App Connection</h2></div><button id="closeRelayDialog" class="dialog-close" type="button" aria-label="Close">×</button></div>
     <p>Enter the outgoing Bluetooth COM port shown in Windows Device Manager, then connect the THIRD EYE Relay app.</p>
-    <label class="dialog-field" for="relayPort">Outgoing COM port<input id="relayPort" placeholder="COM7" maxlength="12" autocomplete="off"></label>
+    <label class="dialog-field" for="relayPort">Outgoing COM port<input id="relayPort" list="relayPortOptions" placeholder="COM7" maxlength="12" autocomplete="off"></label><datalist id="relayPortOptions"></datalist><button class="btn btn-outline" id="scanRelayPorts" type="button">Find available COM ports</button><p class="notice" id="portScanStatus">Select the outgoing Bluetooth COM port for the paired phone.</p>
     <div class="dialog-actions"><button class="btn btn-dark" id="relayConnect" type="button">Connect</button><button class="btn btn-outline" id="relayDisconnect" type="button">Disconnect</button></div>
     <p id="relayStatus" class="relay-status" role="status">Disconnected</p>
     <label class="inline-switch"><input type="checkbox" id="relayArm"><span class="switch-track" aria-hidden="true"></span><span>Enable emergency call + GPS SMS (chest 10s only)</span></label>
@@ -398,7 +402,10 @@ function showActions(d,stale){
  const valid=d.running&&!stale&&!d.calibrating&&['NORMAL','ADVISORY','WARNING','CRITICAL','EMERGENCY_DEMO'].includes(d.stage),alerts=visibleAlerts(d,stale),box=$('actionPopup');
  const fire=alerts.find(x=>x.code==='FIRE_HAZARD');const emergency=valid&&d.stage==='EMERGENCY_DEMO'&&!fire;let a=fire||alerts[0];let key=a?buzzerKey(a):'';let restCue=key==='YAWN'||key==='EYES_CLOSED';if(restCue){if(restPopupKey!==key){restPopupKey=key;restPopupUntil=performance.now()+3000;}if(performance.now()>restPopupUntil){a=null;}}else{restPopupKey=null;restPopupUntil=0;}box.hidden=(!a&&!emergency);
  if(!box.hidden){const titleKey=a?buzzerKey(a):'';$('popupTitle').textContent=emergency?'Urgent driver alert':titleKey==='YAWN'||titleKey==='EYES_CLOSED'?'TAKE A REST':titleKey==='SEATBELT'?'FASTEN SEAT BELT':titleKey==='CRASH_SOS'?'POSSIBLE COLLISION':titleKey==='FIRE_HAZARD'?'FIRE WARNING':titleKey==='SMOKING'?'SMOKE REMINDER':a.code==='PHONE_USE'&&a.object_only?'SMARTPHONE · CRITICAL':a.code==='HANDS_RAISED'?'Both hands raised':a.code==='ONE_HAND_RAISED'?'One hand raised':a.code==='CHEST'?'Hand near chest':a.severity==='CRITICAL'?'Critical warning':a.severity==='ADVISORY'?'Advisory':'Warning active';$('popupMessage').textContent=emergency?friendlyMessage(d.message):titleKey==='YAWN'?'Yawning detected. Take a safe rest break when possible.':titleKey==='EYES_CLOSED'?'Eyes have remained closed for more than 2 seconds. Open your eyes and stop safely if needed.':a.message;box.className=emergency||a?.severity==='CRITICAL'?'urgent':''}
- const extra=alerts.slice(1).map(alert=>alert.message);
+ const smoke=alerts.find(x=>x.code==='SMOKING'&&d.scene_hazards?.smoke===true);
+ $('fireDetectorPopup').hidden=!fire;setText('fireDetectorMessage',fire?.message||'');
+ $('smokeDetectorPopup').hidden=!smoke;setText('smokeDetectorMessage',smoke?.message||'');
+ const extra=alerts.filter(alert=>alert!==a).map(alert=>alert.message);
  setText('popupExtras',extra.join('\n'));
  setText('alertAnnouncement',!box.hidden?[$('popupTitle').textContent,$('popupMessage').textContent,...extra].join('. '):'');
  $('rowAlerts').hidden=!valid&&!alerts.length;
@@ -672,6 +679,12 @@ function renderCrash(d){
  $('crashStatus').textContent=crashError||(c.seconds!=null?'POSSIBLE COLLISION · emergency in '+c.seconds+'s':(c.state||'OFF')+(p.motion_supported?(c.motion_ready?' · Motion sensors ready':' · Waiting for motion sensors / emergency permissions'):' · Install R20 Relay'));
 }
 const relayPort=document.getElementById('relayPort'),relayStatus=document.getElementById('relayStatus'),relayArm=document.getElementById('relayArm');
+$('scanRelayPorts').onclick=async()=>{try{
+ const r=await fetch('/api/phone/ports',{headers:{'X-Session-Token':token}});const d=await r.json();
+ const list=$('relayPortOptions');list.replaceChildren();
+ for(const p of d.ports||[]){const o=document.createElement('option');o.value=p.port;o.textContent=p.description;list.append(o)}
+ setText('portScanStatus',d.error||((d.ports||[]).length?(d.ports||[]).map(p=>p.port+' · '+p.description).join(' | ')+' — choose the outgoing port in Windows Bluetooth settings.':'No COM ports found. Pair the phone and add its outgoing serial port.'));
+ }catch(e){setText('portScanStatus',e.message)}};
 document.getElementById('relayConnect').onclick=async()=>{relayArmError='';try{await action('phone/connect',{port:relayPort.value});relayStatus.textContent='Checking phone reply…'}catch(e){relayStatus.textContent=e.message}};
 document.getElementById('relayDisconnect').onclick=async()=>{relayArmError='';try{await action('phone/disconnect');relayArm.checked=false}catch(e){relayStatus.textContent=e.message}};
 relayArm.onchange=async()=>{

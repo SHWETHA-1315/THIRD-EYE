@@ -534,3 +534,13 @@ main { width: min(100%, 1440px); margin: 0 auto; padding: 0 clamp(20px, 3.35vw, 
 @media(max-width:640px){.clock-panel{grid-column:1/-1;}.clock-panel>small{text-align:left;}.camera-picker select{width:100%;}.condition-strip{grid-template-columns:1fr;}.condition-strip>div+div{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:8px;}.perf-badges small{font-size:7px;}.perf-badges b{font-size:11px;}}
 /* Performance badges show the adaptive governor setpoint and measured face latency; actual FPS is not displayed. */
 .perf-badges b { color: var(--orange); }
+
+/* Independent scene warnings remain visible even when both hazards coincide. */
+.hazard-notices { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:8px; }
+.hazard-notice { margin-top:8px; padding:12px 14px; border:1px solid; border-radius:10px; }
+.hazard-notice[hidden] { display:none; }
+.hazard-notice strong,.hazard-notice span { display:block; }
+.hazard-notice strong { font-size:12px; letter-spacing:.03em; margin-bottom:4px; }
+.hazard-notice span { font-size:12px; line-height:1.4; }
+.hazard-notice.fire { color:#8d241e; background:#fff0ea; border-color:#bd4c38; }
+.hazard-notice.smoke { color:#805315; background:#fff2d9; border-color:#d49b43; }
