@@ -46,3 +46,40 @@ class R24Tests(unittest.TestCase):
                 f=Future();f.set_result(sides);monitor.pending=f;monitor.job_epoch=monitor.epoch;monitor.last_submit=now
                 self.assertEqual(monitor.update(now,None,regions),expected)
             self.assertFalse(monitor.update(5,None,None))
+
+class EarbudR25Tests(unittest.TestCase):
+    def test_alert_for_one_earbud_and_two(self):
+        from earbuds import confirmed_alert
+        self.assertIsNone(confirmed_alert(0))
+        self.assertEqual(confirmed_alert(1)['code'],'SINGLE_EARBUD')
+        self.assertTrue(confirmed_alert(1)['object_only'])
+        self.assertEqual(confirmed_alert(2)['code'],'BOTH_EARBUDS')
+    def test_driver_region_association(self):
+        from earbuds import classify_boxes,head_crop
+        regions=[(10,10,30,40),(70,10,90,40)]
+        self.assertEqual(classify_boxes([(15,15,25,25)],regions),[True,False])
+        self.assertEqual(classify_boxes([(75,15,85,25)],regions),[False,True])
+        self.assertEqual(classify_boxes([(110,10,120,20)],regions),[False,False])
+        self.assertEqual(head_crop(regions,(100,150,3)),(0,0,104,54))
+    def test_single_confirmed_clears_when_face_lost(self):
+        from unittest.mock import patch
+        from concurrent.futures import Future
+        from earbuds import EarbudMonitor
+        with patch('earbuds.MODEL_PATH') as path,EarbudMonitor() as m:
+            path.is_file.return_value=True;m.model=Mock();m.submit_interval=60
+            regions=[(0,0,20,20),(20,0,40,20)]
+            for now in (1,2):
+                f=Future();f.set_result([False,True]);m.pending=f;m.job_epoch=m.epoch;m.last_submit=now
+                m.update(now,None,regions)
+            self.assertEqual(m.confirmed_count,1)
+            self.assertIn('detected',m.status)
+            m.update(3,None,None);self.assertEqual(m.confirmed_count,0)
+    def test_error_retained_and_recovery(self):
+        from unittest.mock import patch
+        from concurrent.futures import Future
+        from earbuds import EarbudMonitor
+        with patch('earbuds.MODEL_PATH') as path,EarbudMonitor() as m:
+            path.is_file.return_value=True
+            f=Future();f.set_exception(ValueError('bad weights'));m.pending=f;m.job_epoch=m.epoch;m.last_submit=1
+            m.update(2,None,[(0,0,20,20),None])
+            self.assertIn('bad weights',m.status);self.assertEqual(m.confirmed_count,0)

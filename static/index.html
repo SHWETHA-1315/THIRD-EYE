@@ -77,6 +77,7 @@
         </div>
         <div class="hazard-notices" aria-live="polite">
           <div id="fireDetectorPopup" class="hazard-notice fire" hidden><strong>FIRE DETECTOR · CRITICAL</strong><span id="fireDetectorMessage"></span></div>
+          <div id="earbudDetectorPopup" class="hazard-notice smoke" hidden><strong>AIRPOD / EARBUD DETECTED</strong><span id="earbudDetectorMessage"></span></div>
           <div id="smokeDetectorPopup" class="hazard-notice smoke" hidden><strong>SMOKE DETECTOR · WARNING</strong><span id="smokeDetectorMessage"></span></div>
         </div>
         <div class="camera-status-line">
@@ -108,7 +109,7 @@
         </div>
         <div class="live-reading-list">
           <div class="live-reading-row"><span>Yawning</span><strong id="liveYawning">Unknown</strong></div>
-          <div class="live-reading-row"><span>Earbud</span><strong id="earbudStatus" role="status">Start monitoring to check</strong></div>
+          <div class="live-reading-row"><span>AirPod / Earbud</span><strong id="earbudStatus" role="status">Start monitoring to check</strong></div>
           <div class="live-reading-row"><span>Eyes</span><strong id="liveEyes">Unknown</strong></div>
           <div class="live-reading-row"><span>Smartphone</span><strong id="livePhone">Unknown</strong></div>
           <div class="live-reading-row"><span>Seat belt</span><strong id="liveSeatbelt" role="status">Unknown</strong></div>
@@ -213,7 +214,7 @@
 </section>
 <section class="alert-group"><h3>DISTRACTIONS</h3>
 <label class="switch-row"><span class="switch-label">Smartphone usage</span><span class="switch-control"><input checked data-buzzer="PHONE_USE" id="buzzer-PHONE_USE" type="checkbox" aria-label="Alert sound for Smartphone usage"><span class="switch-track" aria-hidden="true"></span></span></label>
-<label class="switch-row"><span class="switch-label">Dual earbud usage</span><span class="switch-control"><input checked data-buzzer="BOTH_EARBUDS" id="buzzer-BOTH_EARBUDS" type="checkbox" aria-label="Alert sound for Dual earbud usage"><span class="switch-track" aria-hidden="true"></span></span></label>
+<label class="switch-row"><span class="switch-label">AirPod / Earbud usage</span><span class="switch-control"><input checked data-buzzer="BOTH_EARBUDS" id="buzzer-BOTH_EARBUDS" type="checkbox" aria-label="Alert sound for AirPod / Earbud usage"><span class="switch-track" aria-hidden="true"></span></span></label>
 </section>
 <section class="alert-group"><h3>HAND POSITION</h3>
 <label class="switch-row"><span class="switch-label">One hand warning</span><span class="switch-control"><input checked data-buzzer="ONE_HAND_AWAY" id="buzzer-ONE_HAND_AWAY" type="checkbox" aria-label="Alert sound for One hand warning"><span class="switch-track" aria-hidden="true"></span></span></label>
@@ -383,6 +384,7 @@ function friendlyMessage(message){return ({'Monitoring':'Your face is visible. K
 const token='__TOKEN__', $=id=>document.getElementById(id);let audio=null,sound=false,pending=false,latest=null,history=[],lastBeep=0,settingsLoaded=false,frameBusy=false,frameTag=null,restPopupKey=null,restPopupUntil=0;
 async function action(path,data={}){let r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Session-Token':token},body:JSON.stringify(data)});let d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
 function buzzerKey(alert){
+ if(alert.code==='SINGLE_EARBUD')return 'BOTH_EARBUDS';
  if(alert.code==='FATIGUE_SCORE')return 'FATIGUE';
  if(!alert.code?.startsWith('FACE_')||alert.code==='FACE_EMERGENCY_DEMO')return alert.code;
  const message=alert.message||'';
@@ -401,10 +403,12 @@ function visibleAlerts(d,stale){
 function showActions(d,stale){
  const valid=d.running&&!stale&&!d.calibrating&&['NORMAL','ADVISORY','WARNING','CRITICAL','EMERGENCY_DEMO'].includes(d.stage),alerts=visibleAlerts(d,stale),box=$('actionPopup');
  const fire=alerts.find(x=>x.code==='FIRE_HAZARD');const emergency=valid&&d.stage==='EMERGENCY_DEMO'&&!fire;let a=fire||alerts[0];let key=a?buzzerKey(a):'';let restCue=key==='YAWN'||key==='EYES_CLOSED';if(restCue){if(restPopupKey!==key){restPopupKey=key;restPopupUntil=performance.now()+3000;}if(performance.now()>restPopupUntil){a=null;}}else{restPopupKey=null;restPopupUntil=0;}box.hidden=(!a&&!emergency);
- if(!box.hidden){const titleKey=a?buzzerKey(a):'';$('popupTitle').textContent=emergency?'Urgent driver alert':titleKey==='YAWN'||titleKey==='EYES_CLOSED'?'TAKE A REST':titleKey==='SEATBELT'?'FASTEN SEAT BELT':titleKey==='CRASH_SOS'?'POSSIBLE COLLISION':titleKey==='FIRE_HAZARD'?'FIRE WARNING':titleKey==='SMOKING'?'SMOKE REMINDER':a.code==='PHONE_USE'&&a.object_only?'SMARTPHONE · CRITICAL':a.code==='HANDS_RAISED'?'Both hands raised':a.code==='ONE_HAND_RAISED'?'One hand raised':a.code==='CHEST'?'Hand near chest':a.severity==='CRITICAL'?'Critical warning':a.severity==='ADVISORY'?'Advisory':'Warning active';$('popupMessage').textContent=emergency?friendlyMessage(d.message):titleKey==='YAWN'?'Yawning detected. Take a safe rest break when possible.':titleKey==='EYES_CLOSED'?'Eyes have remained closed for more than 2 seconds. Open your eyes and stop safely if needed.':a.message;box.className=emergency||a?.severity==='CRITICAL'?'urgent':''}
+ if(!box.hidden){const titleKey=a?buzzerKey(a):'';$('popupTitle').textContent=emergency?'Urgent driver alert':titleKey==='YAWN'||titleKey==='EYES_CLOSED'?'TAKE A REST':titleKey==='SEATBELT'?'FASTEN SEAT BELT':titleKey==='CRASH_SOS'?'POSSIBLE COLLISION':titleKey==='FIRE_HAZARD'?'FIRE WARNING':titleKey==='SMOKING'?'SMOKE REMINDER':titleKey==='BOTH_EARBUDS'?'AIRPOD / EARBUD DETECTED':a.code==='PHONE_USE'&&a.object_only?'SMARTPHONE · CRITICAL':a.code==='HANDS_RAISED'?'Both hands raised':a.code==='ONE_HAND_RAISED'?'One hand raised':a.code==='CHEST'?'Hand near chest':a.severity==='CRITICAL'?'Critical warning':a.severity==='ADVISORY'?'Advisory':'Warning active';$('popupMessage').textContent=emergency?friendlyMessage(d.message):titleKey==='YAWN'?'Yawning detected. Take a safe rest break when possible.':titleKey==='EYES_CLOSED'?'Eyes have remained closed for more than 2 seconds. Open your eyes and stop safely if needed.':a.message;box.className=emergency||a?.severity==='CRITICAL'?'urgent':''}
  const smoke=alerts.find(x=>x.code==='SMOKING'&&d.scene_hazards?.smoke===true);
  $('fireDetectorPopup').hidden=!fire;setText('fireDetectorMessage',fire?.message||'');
  $('smokeDetectorPopup').hidden=!smoke;setText('smokeDetectorMessage',smoke?.message||'');
+ const bud=alerts.find(x=>x.code==='SINGLE_EARBUD'||x.code==='BOTH_EARBUDS');
+ $('earbudDetectorPopup').hidden=!bud;setText('earbudDetectorMessage',bud?.message||'');
  const extra=alerts.filter(alert=>alert!==a).map(alert=>alert.message);
  setText('popupExtras',extra.join('\n'));
  setText('alertAnnouncement',!box.hidden?[$('popupTitle').textContent,$('popupMessage').textContent,...extra].join('. '):'');

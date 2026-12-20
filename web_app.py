@@ -24,7 +24,7 @@ from seatbelt import driver_torso_region
 from seatbelt_classifier import SeatbeltMonitor
 from advanced import Advanced, BlackBox, landmarks_cues, FEATURES, ALERTS
 from fire_smoke_model import SceneMonitor, merge_scene_alerts, MODEL_PATH as FIRE_MODEL_PATH, CUSTOM_MODEL_PATH
-from earbuds import EarbudMonitor, ear_regions
+from earbuds import EarbudMonitor, ear_regions, confirmed_alert
 from behaviour_model import BehaviourMonitor, MODEL_PATH, verified
 from gestures import GestureTracker
 from driving import DrivingRules, signals_from_landmarks, validate_wheel
@@ -42,14 +42,12 @@ from performance_log import append_performance_sample
 
 ROOT=Path(__file__).resolve().parent
 TOKEN=secrets.token_urlsafe(24)
-BUILD='T3-02-THIRD-EYE-R24-RELAY-HAZARDS'
+BUILD='T3-02-THIRD-EYE-R25-EARBUD-CONFIRM'
 
-def collect_action_alerts(behaviour, objects, raised_hands=0, near_chest=False, both_earbuds=False):
+def collect_action_alerts(behaviour, objects, raised_hands=0, near_chest=False, both_earbuds=False, earbud_count=0):
     alerts=list(behaviour['alerts'])
-    if both_earbuds:
-        alerts.append({'code':'BOTH_EARBUDS','severity':'WARNING','priority':130,
-                       'message':"Don't wear AirPods during driving.",
-                       'seconds':0,'object_only':True})
+    earbud_alert=confirmed_alert(2 if both_earbuds else earbud_count)
+    if earbud_alert:alerts.append(earbud_alert)
     if raised_hands==1:
         alerts.append({'code':'ONE_HAND_RAISED','severity':'WARNING','priority':120,'message':'One hand is raised. Keep both hands in a safe driving position.','seconds':0,'object_only':True})
     if raised_hands>=2:
@@ -408,7 +406,7 @@ class Monitor:
                             # Conservative disagreement flag, not a reliable sunglasses detector.
                             if ear<threshold*.75 and blink<.15: quality='EYE STATE UNCERTAIN - check obstruction / glasses'
                     if blur<18: quality='IMAGE TOO BLURRY - monitoring uncertain'
-                    regions=ear_regions(result.face_landmarks[0],frame.shape) if result.face_landmarks and brightness>=25 and blur>=18 else None
+                    regions=ear_regions(result.face_landmarks[0],frame.shape) if result.face_landmarks and brightness>=15 else None
                     earbuds.submit_interval=fps_profile.earbud_interval
                     both_earbuds=earbuds.update(time.monotonic(),rgb,regions, frontal=bool(pose and abs(pose[0])<18))
                     raised_hands=0
@@ -428,7 +426,7 @@ class Monitor:
                             pose=tuple((v-b+180)%360-180 for v,b in zip(pose,self.engine.baseline[1:]))
                         data=self.engine.update(elapsed,ear,mar,pose,quality)
                         data['tier_a']=tier
-                        data['runtime']={'earbud_device':earbuds.device,'earbud_backend':getattr(earbuds.model,'backend',None),'behaviour_backend':getattr(custom.model,'backend',None),'behaviour_device':custom.device,'opencv_threads':cv2.getNumThreads(),'aux_error':aux_error,'aux_backend':'spawn-process-shared-memory','cpu_layout':layout,'aux_process':aux.last.get('_runtime'),'capture':reader.metrics(),'earbud_inference_ms':earbuds.inference_ms,'behaviour_inference_ms':custom.inference_ms,'note':'YOLO timings are worker wall time; face stays on MediaPipe CPU'}
+                        data['runtime']={'earbud_device':earbuds.device,'earbud_backend':earbuds.backend,'behaviour_backend':getattr(custom.model,'backend',None),'behaviour_device':custom.device,'opencv_threads':cv2.getNumThreads(),'aux_error':aux_error,'aux_backend':'spawn-process-shared-memory','cpu_layout':layout,'aux_process':aux.last.get('_runtime'),'capture':reader.metrics(),'earbud_inference_ms':earbuds.inference_ms,'behaviour_inference_ms':custom.inference_ms,'note':'YOLO timings are worker wall time; face stays on MediaPipe CPU'}
                         data['calibration_reason']=('Complete' if not self.engine.calibrating else quality if quality!='TRACKED' else 'Keep eyes open' if ear is not None and ear<.15 else 'Relax mouth' if mar is not None and mar>=self.engine.settings.mar_threshold else 'Face camera' if pose and max(abs(v) for v in pose)>=35 else 'Collecting valid open-eye baseline')
                         data['gesture']=gesture
                         wheel=self.wheel
@@ -437,13 +435,14 @@ class Monitor:
                         behaviour=self.driving.update(elapsed,signal)
                         base_stage=data['stage']
                         base_message=data['message']
-                        data['active_alerts']=collect_action_alerts(behaviour,fresh_objects,raised_hands,gesture['kind']=='CHEST',both_earbuds)
+                        data['active_alerts']=collect_action_alerts(behaviour,fresh_objects,raised_hands,gesture['kind']=='CHEST',both_earbuds,earbuds.confirmed_count)
                         if base_stage in ('WARNING','EMERGENCY_DEMO','ADVISORY'):
                             data['active_alerts'].append({'code':'FACE_'+base_stage,'severity':'CRITICAL' if base_stage=='EMERGENCY_DEMO' else base_stage,'priority':110 if base_stage=='EMERGENCY_DEMO' else 82 if base_stage=='WARNING' else 70 if base_message.startswith('Sustained mouth') else 40,'message':base_message,'seconds':data['closed_seconds']})
                         data['signals']=asdict(signal)
                         data['observed_actions']=observed_actions(data,raised_hands,behaviour)
                         data['earbud_status']=earbuds.status
-                        if both_earbuds:
+                        data['earbud_count']=earbuds.confirmed_count
+                        if earbuds.confirmed_count:
                             data['observed_actions'].append('Earbud detected')
                         action_labels=set(data['observed_actions'])
                         if any(obj['label']=='cell phone' for obj in fresh_objects):

@@ -47,3 +47,7 @@ assert(!nodes.fireDetectorPopup.hidden);assert(!nodes.smokeDetectorPopup.hidden)
 assert.equal(nodes.fireDetectorMessage.textContent,'Possible fire');assert.equal(nodes.smokeDetectorMessage.textContent,'Possible smoke');
 run({running:false});assert(nodes.fireDetectorPopup.hidden);assert(nodes.smokeDetectorPopup.hidden);
 console.log('Independent simultaneous fire/smoke popup checks passed');
+run({running:true,stage:'UNAVAILABLE',active_alerts:[{code:'SINGLE_EARBUD',severity:'WARNING',object_only:true,message:'AirPod / earbud detected'}]});
+assert(!nodes.earbudDetectorPopup.hidden);assert.equal(nodes.popupTitle.textContent,'AIRPOD / EARBUD DETECTED');
+run({running:false});assert(nodes.earbudDetectorPopup.hidden);
+console.log('Single earbud independent popup and clear checks passed');
