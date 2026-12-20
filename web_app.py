@@ -20,6 +20,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from engine import Engine
 from risk import Risk
+from seatbelt import driver_torso_region
 from advanced import Advanced, BlackBox, landmarks_cues, FEATURES, ALERTS
 from fire_smoke_model import SceneMonitor, merge_scene_alerts, MODEL_PATH as FIRE_MODEL_PATH, CUSTOM_MODEL_PATH
 from earbuds import EarbudMonitor, ear_regions
@@ -40,7 +41,7 @@ from performance_log import append_performance_sample
 
 ROOT=Path(__file__).resolve().parent
 TOKEN=secrets.token_urlsafe(24)
-BUILD='T3-02-THIRD-EYE-R21-SEATBELT-WARNING'
+BUILD='T3-02-THIRD-EYE-R22-SEATBELT-DETECTION-FIX'
 
 def collect_action_alerts(behaviour, objects, raised_hands=0, near_chest=False, both_earbuds=False):
     alerts=list(behaviour['alerts'])
@@ -370,7 +371,8 @@ class Monitor:
                     fresh_objects=list(object_boxes) if object_boxes is not None else []
                     custom.submit_interval=fps_profile.behaviour_interval
                     custom.max_age=max(1.0,fps_profile.behaviour_interval*1.5)
-                    custom_boxes,custom_fresh=custom.update(time.monotonic(),frame)
+                    belt_region=driver_torso_region(result.face_landmarks,torso.pose_landmarks,frame.shape[1],frame.shape[0])
+                    custom_boxes,custom_fresh=custom.update(time.monotonic(),frame,belt_region)
                     fresh_objects+=custom_boxes
                     blur=float(cv2.Laplacian(gray,cv2.CV_64F).var())
                     gesture=self.gestures.update(elapsed,hands.hand_landmarks if brightness>=25 else [],torso.pose_landmarks if brightness>=25 else [],result.face_landmarks if brightness>=25 else [],frame.shape[1],frame.shape[0])

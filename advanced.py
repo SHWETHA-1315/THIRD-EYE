@@ -2,6 +2,7 @@
 from collections import deque
 import math
 import statistics
+from seatbelt import driver_torso_region, belt_evidence
 import sqlite3
 from contextlib import closing
 import json
@@ -49,21 +50,11 @@ def landmarks_cues(faces,hands,poses,objects,w,h,custom_fresh=False):
             if span> w*.12:
                 sx=(a.x+b.x)/2;sy=(a.y+b.y)/2
                 out['torso']=[(nose.x-sx)*w/span,(nose.y-sy)*h/span,sy*h/span]
-                # Only explicit classifications overlapping the driver's visible torso.
-                # Never infer an unfastened belt from absence of a box.
-                hips=[p[i] for i in (23,24)]
-                if custom_fresh and all(getattr(k,'visibility',0)>=.65 and 0<=k.x<=1 and 0<=k.y<=1 for k in (a,b,*hips)):
-                    xlo=max(0,min(a.x,b.x,*(k.x for k in hips))-.04)
-                    xhi=min(1,max(a.x,b.x,*(k.x for k in hips))+.04)
-                    ylo=min(a.y,b.y); yhi=max(k.y for k in hips)
-                    matches=set()
-                    for o in objects:
-                        if not o.get('custom') or o['label'] not in ('seatbelt_fastened','seatbelt_unfastened'):continue
-                        x1,y1,x2,y2=o['box']
-                        ix=max(0,min(xhi,x2)-max(xlo,x1)); iy=max(0,min(yhi,y2)-max(ylo,y1))
-                        if ix*iy>=.35*max((x2-x1)*(y2-y1),1e-9) and ix*iy>0:
-                            matches.add(o['label'])
-                    if len(matches)==1:out['seatbelt']='seatbelt_fastened' in matches
+    if custom_fresh:
+        region=driver_torso_region(faces,poses,w,h)
+        out['seatbelt'],out['seatbelt_status']=belt_evidence(objects,region)
+    else:
+        out['seatbelt_status']='Waiting for fresh SafeDrive result'
     return out
 
 class Advanced:
@@ -119,11 +110,11 @@ class Advanced:
         visual_smoke=c.get('visual_smoke') if valid and not calibrating else None
         cigarette=c['smoking'] if valid and custom else None
         smoking=True if visual_smoke is True or cigarette is True else False if visual_smoke is False or cigarette is False else None
-        seatbelt=c['seatbelt'] if valid and custom and not camera_bad and not calibrating else None
+        seatbelt=c['seatbelt'] if custom and brightness>=25 and blur>=18 and not calibrating else None
         flags={'GAZE_AWAY':(gaze,2),'SLOW_BLINK':(valid and slow>=3,0),'HEAD_NOD':(valid and bool(self.nods) and t-self.nods[-1]<2,0),'EYE_RUB':(c['eye_rub'] if valid else None,.8),'EATING':(c['eating'] if valid else None,.7),'SMOKING':(smoking,.8),'SEATBELT':(seatbelt is False if seatbelt is not None else None,2),'POSTURE':(posture,3),'CONVERSATION':(head_away and d.get('mar',0) is not None and d['mar']>.18 and d['mar']<d['settings']['mar_threshold'],1.2),'SLUMP':(slump,.7),'CAMERA_QUALITY':(camera_bad,1)}
         active=[]
         def add(code,seconds=0):
-            severity,priority,message=ALERTS[code];active.append(dict(code=code,severity=severity,priority=priority,message=message,seconds=round(seconds,2),object_only=code=='CAMERA_QUALITY'))
+            severity,priority,message=ALERTS[code];active.append(dict(code=code,severity=severity,priority=priority,message=message,seconds=round(seconds,2),object_only=code in ('CAMERA_QUALITY','SEATBELT')))
         for k,(flag,limit) in flags.items():
             seconds=duration(k,flag)
             if flag is True and seconds>=limit and (not calibrating or k=='CAMERA_QUALITY'):add(k,seconds)
@@ -151,7 +142,7 @@ class Advanced:
             else:self.recovery_clear=None
             if self.recovery is not None and t-self.recovery>=5 and valid:add('RECOVERY_PENDING')
         risk=max([d.get('score') or 0,cues or 0]+[a['priority'] for a in active if a['code']!='CAMERA_QUALITY']) if valid else None
-        readings={'blink_frequency_60s':self.minute_blinks if valid else None,'blink_count_this_minute':self.minute_blinks if valid else None,'minute_index':self.minute_bucket if valid else None,'last_blink_ms':round(self.blinks[-1][1]*1000) if valid and self.blinks else None,'slow_blinks_60s':slow if valid else None,'gaze_away':gaze,'head_nods_60s':len(self.nods) if valid else None,'eye_rubbing':c['eye_rub'] if valid else None,'eating':c['eating'] if valid else None,'smoking':smoking,'smoking_visual':visual_smoke,'seatbelt_fastened':seatbelt,'posture_changed':posture,'slump':slump,'conversation_proxy':flags['CONVERSATION'][0] if valid else None,'face_missing':quality.startswith('FACE NOT VISIBLE'),'possible_obstruction':None if quality.startswith('FACE NOT VISIBLE') else quality!='TRACKED','camera_reliability':'Unreliable' if camera_bad else 'Clear','blur_variance':round(blur,1),'fatigue_trend':'Rising' if predictive else 'No rising pattern detected' if valid else 'Unknown','fatigue_score':cues,'driver_risk':min(100,risk) if risk is not None else None,'recovery':self.last_recovery,'session_seconds':round(t),'hand_position':f'{signals.hands_in_wheel}/2 in wheel region' if signals.wheel_known and signals.hands_visible==2 else 'Unknown: set wheel area and show both hands','custom_model':custom,'calibrated':self.calibrated}
+        readings={'blink_frequency_60s':self.minute_blinks if valid else None,'blink_count_this_minute':self.minute_blinks if valid else None,'minute_index':self.minute_bucket if valid else None,'last_blink_ms':round(self.blinks[-1][1]*1000) if valid and self.blinks else None,'slow_blinks_60s':slow if valid else None,'gaze_away':gaze,'head_nods_60s':len(self.nods) if valid else None,'eye_rubbing':c['eye_rub'] if valid else None,'eating':c['eating'] if valid else None,'smoking':smoking,'smoking_visual':visual_smoke,'seatbelt_fastened':seatbelt,'seatbelt_status':('Waiting for calibration' if calibrating else 'Camera view unclear' if brightness<25 or blur<18 else c.get('seatbelt_status','Waiting for detection')),'posture_changed':posture,'slump':slump,'conversation_proxy':flags['CONVERSATION'][0] if valid else None,'face_missing':quality.startswith('FACE NOT VISIBLE'),'possible_obstruction':None if quality.startswith('FACE NOT VISIBLE') else quality!='TRACKED','camera_reliability':'Unreliable' if camera_bad else 'Clear','blur_variance':round(blur,1),'fatigue_trend':'Rising' if predictive else 'No rising pattern detected' if valid else 'Unknown','fatigue_score':cues,'driver_risk':min(100,risk) if risk is not None else None,'recovery':self.last_recovery,'session_seconds':round(t),'hand_position':f'{signals.hands_in_wheel}/2 in wheel region' if signals.wheel_known and signals.hands_visible==2 else 'Unknown: set wheel area and show both hands','custom_model':custom,'calibrated':self.calibrated}
         return readings,active
 
 class BlackBox:

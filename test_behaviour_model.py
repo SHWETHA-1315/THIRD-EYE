@@ -38,8 +38,45 @@ class BehaviourModelTest(unittest.TestCase):
     def test_belt_explicit_only(self):
         r=[.35,.5,.65,.8]
         self.assertTrue(self.cues([box('seatbelt_fastened',r)])['seatbelt']);self.assertFalse(self.cues([box('seatbelt_unfastened',r)])['seatbelt']);self.assertIsNone(self.cues([])['seatbelt']);self.assertIsNone(self.cues([box('seatbelt_fastened',r),box('seatbelt_unfastened',r)])['seatbelt']);self.assertIsNone(self.cues([box('seatbelt_unfastened',r)],False)['seatbelt'])
-    def test_cropped_torso_unknown(self):
-        self.pose[23].visibility=.1;self.assertIsNone(self.cues([box('seatbelt_unfastened',[.35,.5,.65,.8])])['seatbelt'])
+    def test_cropped_hips_still_support_both_belt_classes(self):
+        self.pose[23].visibility=self.pose[24].visibility=.1
+        self.assertIs(self.cues([box('seatbelt_unfastened',[.35,.5,.65,.8])])['seatbelt'],False)
+        self.assertIs(self.cues([box('seatbelt_fastened',[.35,.5,.65,.8])])['seatbelt'],True)
+    def test_face_fallback_when_pose_not_available(self):
+        result=landmarks_cues([self.face],[],[],[box('seatbelt_fastened',[.36,.5,.65,.75])],640,480,True)
+        self.assertIs(result['seatbelt'],True)
+    def test_passenger_box_cannot_trigger_warning(self):
+        self.assertIsNone(self.cues([box('seatbelt_unfastened',[.81,.48,.98,.88])])['seatbelt'])
+    def test_full_person_box_can_cover_driver_torso(self):
+        self.assertIs(self.cues([box('seatbelt_fastened',[.18,.10,.82,1])])['seatbelt'],True)
+    def test_unknown_without_driver_or_with_low_confidence(self):
+        item=box('seatbelt_unfastened',[.35,.5,.65,.8])
+        self.assertIsNone(landmarks_cues([],[],[],[item],640,480,True)['seatbelt'])
+        self.assertIsNone(self.cues([{**item,'score':.35}])['seatbelt'])
+    def test_crop_retry_remaps_detection_to_original_frame(self):
+        import numpy as np
+        from unittest.mock import Mock
+        from seatbelt import belt_evidence
+        def result(cls, conf, coords):
+            boxes=P(cls=np.array(cls),conf=np.array(conf),xyxyn=np.array(coords))
+            return [P(boxes=P(cpu=lambda: boxes))]
+        with BehaviourMonitor() as m:
+            m.model=Mock();m.device='cpu';m.labels={1:'seatbelt_fastened',2:'seatbelt_unfastened'}
+            m.model.predict.side_effect=[result([],[],[]),result([1],[.85],[[.2,.2,.8,.8]])]
+            region=(.3,.35,.7,.9)
+            boxes=m.predict(np.zeros((480,640,3),dtype=np.uint8),region)
+            self.assertEqual(m.model.predict.call_count,2)
+            self.assertEqual(boxes[0]['source'],'torso_crop')
+            self.assertIs(belt_evidence(boxes,region)[0],True)
+    def test_no_extra_inference_for_reliable_full_frame_match(self):
+        import numpy as np
+        from unittest.mock import Mock
+        with BehaviourMonitor() as m:
+            m.model=Mock();m.device='cpu';m.labels={1:'seatbelt_fastened',2:'seatbelt_unfastened'}
+            arr=P(cls=np.array([1]),conf=np.array([.9]),xyxyn=np.array([[.35,.45,.65,.8]]))
+            m.model.predict.return_value=[P(boxes=P(cpu=lambda: arr))]
+            self.assertEqual(len(m.predict(np.zeros((480,640,3),dtype=np.uint8),(.3,.35,.7,.9))),1)
+            self.assertEqual(m.model.predict.call_count,1)
 
 class PhoneClassTests(unittest.TestCase):
     def test_phone_class_is_used_without_dropping_required_classes(self):
