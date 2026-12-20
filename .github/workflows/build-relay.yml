@@ -1,14 +1,34 @@
-name: Build THIRD EYE Relay APK
+name: THIRD EYE dashboard checks and Relay APK
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - 'relay-android-source/**'
+      - '**.py'
+      - '**.js'
+      - 'static/**'
       - '.github/workflows/build-relay.yml'
 permissions:
   contents: read
 jobs:
+  dashboard-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Mock crash, relay and seat-belt checks
+        run: python -m unittest -v test_crash_detection test_phone_readiness test_emergency_sender test_seatbelt_classifier
+      - name: Dashboard action and alarm checks
+        run: |
+          node test_action_dashboard.js
+          node test_unified_alarm.js
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
